@@ -7,6 +7,7 @@ const privateApiRoutes = require("./routes/privateApiRoutes");
 const subscriberRoutes = require("./routes/subscriberRoutes");
 const deviceRoutes = require("./routes/deviceRoutes");
 const errorMiddleware = require("./middleware/errorMiddleware");
+const campaignRoutes = require("./routes/campaignRoutes");
 const cors = require("cors");
 
 const app = express();
@@ -19,6 +20,7 @@ app.use("/api/apps", appRoutes);
 app.use("/api/private", privateApiRoutes);
 app.use("/api/subscribers", subscriberRoutes);
 app.use("/api/devices", deviceRoutes);
+app.use("/api/campaigns", campaignRoutes);  
 
 // Global middleware for error handling
 app.use(errorMiddleware);
