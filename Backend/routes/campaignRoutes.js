@@ -9,6 +9,7 @@ const {
   validateCampaignParams,
   validateCreateCampaign,
   validateUpdateCampaign,
+  validateScheduleCampaign,
 } = require("../validators/campaignValidator");
 
 const campaignController = require("../controllers/campaignController");
@@ -51,6 +52,27 @@ router.delete(
   "/:appId/:campaignId",
   validateCampaignParams,
   campaignController.deleteCampaign
+);
+
+// Schedule campaign
+router.patch(
+  "/:appId/:campaignId/schedule",
+  validateCampaignParams,
+  validateScheduleCampaign,
+  campaignController.scheduleCampaign
+);
+
+// Cancel scheduled campaign
+router.patch(
+  "/:appId/:campaignId/cancel-schedule",
+  validateCampaignParams,
+  campaignController.cancelScheduledCampaign
+);
+// Send campaign immediately
+router.post(
+  "/:appId/:campaignId/send",
+  validateCampaignParams,
+  campaignController.sendCampaign
 );
 
 module.exports = router;

@@ -1,5 +1,6 @@
 const asyncHandler = require("../utils/asyncHandler");
 const campaignService = require("../services/campaignService");
+const campaignDeliveryService = require("../services/campaignDeliveryService");
 
 // Create campaign
 const createCampaign = asyncHandler(async (req, res) => {
@@ -74,10 +75,62 @@ const deleteCampaign = asyncHandler(async (req, res) => {
   });
 });
 
+
+ 
+// Schedule campaign
+const scheduleCampaign = asyncHandler(async (req, res) => {
+  const campaign = await campaignService.scheduleCampaign(
+    req.user._id,
+    req.params.appId,
+    req.params.campaignId,
+    req.validatedBody
+  );
+
+  res.status(200).json({
+    success: true,
+    message: "Campaign scheduled successfully",
+    campaign,
+  });
+});
+
+// Cancel scheduled campaign
+const cancelScheduledCampaign = asyncHandler(async (req, res) => {
+  const campaign = await campaignService.cancelScheduledCampaign(
+    req.user._id,
+    req.params.appId,
+    req.params.campaignId
+  );
+
+  res.status(200).json({
+    success: true,
+    message: "Scheduled campaign cancelled successfully",
+    campaign,
+  });
+});
+
+// Send campaign immediately
+const sendCampaign = asyncHandler(async (req, res) => {
+  const result = await campaignDeliveryService.sendCampaign(
+    req.user._id,
+    req.params.appId,
+    req.params.campaignId
+  );
+
+  res.status(200).json({
+    success: true,
+    message: "Campaign sending process completed",
+    campaign: result.campaign,
+    results: result.results,
+  });
+});
+
 module.exports = {
   createCampaign,
   getCampaigns,
   getCampaignById,
   updateCampaign,
   deleteCampaign,
+  scheduleCampaign,
+  cancelScheduledCampaign,
+  sendCampaign,
 };

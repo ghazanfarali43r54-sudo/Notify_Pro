@@ -167,10 +167,112 @@ const deleteCampaign = async (
   return campaign;
 };
 
+
+// Schedule a draft campaign
+const scheduleCampaign = async (
+  userId,
+  appId,
+  campaignId,
+  data
+) => {
+  const app = await getOwnedApp(userId, appId);
+
+  const campaign = await Campaign.findOne({
+    _id: campaignId,
+    app: app._id,
+  });
+
+  if (!campaign) {
+    throw new AppError("Campaign not found", 404);
+  }
+
+  if (campaign.status !== "draft") {
+    throw new AppError(
+      "Only draft campaigns can be scheduled",
+      400
+    );
+  }
+
+  // Recheck audience eligibility before scheduling
+  await validateSelectedSubscribers(
+    app._id,
+    campaign.audience
+  );
+
+  // Atomic update prevents scheduling the same draft twice
+  const updatedCampaign = await Campaign.findOneAndUpdate(
+    {
+      _id: campaignId,
+      app: app._id,
+      status: "draft",
+    },
+    {
+      $set: {
+        status: "scheduled",
+        scheduledAt: data.scheduledAt,
+        timezone: data.timezone,
+      },
+    },
+    {
+      new: true,
+      runValidators: true,
+    }
+  );
+
+  if (!updatedCampaign) {
+    throw new AppError(
+      "Campaign is no longer available for scheduling",
+      400
+    );
+  }
+
+  return updatedCampaign;
+};
+
+// Cancel scheduled campaign and return it to draft
+const cancelScheduledCampaign = async (
+  userId,
+  appId,
+  campaignId
+) => {
+  const app = await getOwnedApp(userId, appId);
+
+  const campaign = await Campaign.findOneAndUpdate(
+    {
+      _id: campaignId,
+      app: app._id,
+      status: "scheduled",
+    },
+    {
+      $set: {
+        status: "draft",
+        scheduledAt: null,
+        timezone: "UTC",
+      },
+    },
+    {
+      new: true,
+      runValidators: true,
+    }
+  );
+
+  if (!campaign) {
+    throw new AppError(
+      "Scheduled campaign not found or cannot be cancelled",
+      404
+    );
+  }
+
+  return campaign;
+};
+
+
 module.exports = {
   createCampaign,
   getCampaigns,
   getCampaignById,
   updateCampaign,
   deleteCampaign,
+  scheduleCampaign,
+  cancelScheduledCampaign,
 };
