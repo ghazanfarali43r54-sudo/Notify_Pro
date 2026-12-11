@@ -58,14 +58,17 @@ export default function AuthGuard({
     };
   }, [pathname, router]);
 
-  if (checking || !authorized) {
-    return (
-      <div className="auth-loading">
-        <div className="loading-spinner" />
-        <p>Verifying your account...</p>
+  return (
+    <>
+      <div style={{ display: checking || !authorized ? "none" : undefined }}>
+        {children}
       </div>
-    );
-  }
-
-  return <>{children}</>;
+      {(checking || !authorized) && (
+        <div className="auth-loading">
+          <div className="loading-spinner" />
+          <p>Verifying your account...</p>
+        </div>
+      )}
+    </>
+  );
 }
