@@ -1,87 +1,128 @@
-export const instant = false;
+"use client";
+
+import { useEffect, useState } from "react";
+import Link from "next/link";
 import {
   Users,
   Smartphone,
   Send,
-  TrendingUp,
+  CheckCircle,
   ArrowUpRight,
-  ArrowDownRight,
   MoreHorizontal,
   Plus,
   Bell,
+  RefreshCw,
 } from "lucide-react";
 
-const stats = [
-  {
-    title: "Total Subscribers",
-    value: "12,480",
-    change: "+12.8%",
-    positive: true,
-    description: "Compared to last month",
-    icon: Users,
-    color: "blue",
-  },
-  {
-    title: "Active Devices",
-    value: "8,642",
-    change: "+8.2%",
-    positive: true,
-    description: "Compared to last month",
-    icon: Smartphone,
-    color: "purple",
-  },
-  {
-    title: "Campaigns Sent",
-    value: "248",
-    change: "+18.4%",
-    positive: true,
-    description: "Compared to last month",
-    icon: Send,
-    color: "orange",
-  },
-  {
-    title: "Engagement Rate",
-    value: "64.8%",
-    change: "-2.4%",
-    positive: false,
-    description: "Compared to last month",
-    icon: TrendingUp,
-    color: "green",
-  },
-];
+import { getDashboardOverview } from "@/services/dashboardService";
+import type {
+  DashboardOverview,
+  RecentCampaign,
+} from "@/types/dashboard";
 
-const campaigns = [
-  {
-    name: "Welcome Notification",
-    audience: "All subscribers",
-    date: "Dec 10, 2026",
-    status: "Completed",
-    sent: "4,250",
-  },
-  {
-    name: "Winter Sale Campaign",
-    audience: "Premium customers",
-    date: "Dec 09, 2026",
-    status: "Scheduled",
-    sent: "2,800",
-  },
-  {
-    name: "Product Update",
-    audience: "Active users",
-    date: "Dec 08, 2026",
-    status: "Completed",
-    sent: "1,640",
-  },
-  {
-    name: "New Feature Announcement",
-    audience: "All subscribers",
-    date: "Dec 07, 2026",
-    status: "Draft",
-    sent: "—",
-  },
-];
+const formatNumber = (value: number) =>
+  new Intl.NumberFormat("en-US").format(value);
+
+const formatDate = (value?: string | null) => {
+  if (!value) return "—";
+
+  return new Date(value).toLocaleDateString("en-US", {
+    month: "short",
+    day: "2-digit",
+    year: "numeric",
+  });
+};
+
+const formatStatus = (status: string) =>
+  status.charAt(0).toUpperCase() + status.slice(1);
 
 export default function DashboardPage() {
+  const [dashboard, setDashboard] = useState<DashboardOverview | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [reloadKey, setReloadKey] = useState(0);
+
+  // Load dashboard data (first load and every retry)
+  useEffect(() => {
+    let ignore = false;
+
+    async function loadDashboard() {
+      try {
+        const response = await getDashboardOverview();
+
+        if (ignore) return;
+
+        setDashboard(response.data);
+        setError("");
+      } catch (err) {
+        if (ignore) return;
+
+        setError(
+          err instanceof Error
+            ? err.message
+            : "Unable to load dashboard data."
+        );
+      } finally {
+        if (!ignore) {
+          setLoading(false);
+        }
+      }
+    }
+
+    void loadDashboard();
+
+    return () => {
+      ignore = true;
+    };
+  }, [reloadKey]);
+
+  function retryLoading() {
+    setError("");
+    setLoading(true);
+    setReloadKey((key) => key + 1);
+  }
+
+  const stats = dashboard
+    ? [
+        {
+          title: "Total Subscribers",
+          value: formatNumber(dashboard.subscribers.total),
+          description: `${formatNumber(dashboard.subscribers.active)} active subscribers`,
+          icon: Users,
+          color: "blue",
+        },
+        {
+          title: "Active Devices",
+          value: formatNumber(dashboard.devices.active),
+          description: `${formatNumber(dashboard.devices.total)} total devices`,
+          icon: Smartphone,
+          color: "purple",
+        },
+        {
+          title: "Notifications Sent",
+          value: formatNumber(dashboard.campaigns.sent),
+          description: "Accepted by push service",
+          icon: Send,
+          color: "orange",
+        },
+        {
+          title: "Completed Campaigns",
+          value: formatNumber(dashboard.campaigns.completed),
+          description: `${formatNumber(dashboard.campaigns.total)} total campaigns`,
+          icon: CheckCircle,
+          color: "green",
+        },
+      ]
+    : [];
+
+  const chartMax = Math.max(
+    1,
+    ...(dashboard?.last7Days.map((day) => day.sent) || [])
+  );
+
+  const last7DaysSent =
+    dashboard?.last7Days.reduce((total, day) => total + day.sent, 0) || 0;
+
   return (
     <div className="overview-page">
       <section className="welcome-section">
@@ -93,222 +134,262 @@ export default function DashboardPage() {
           </p>
         </div>
 
-        <button className="primary-button">
+        <Link href="/campaigns" className="primary-button">
           <Plus size={18} />
           Create Campaign
-        </button>
+        </Link>
       </section>
 
-      <section className="stats-grid">
-        {stats.map((stat) => {
-          const Icon = stat.icon;
-          const ChangeIcon = stat.positive
-            ? ArrowUpRight
-            : ArrowDownRight;
-
-          return (
-            <div className="stat-card" key={stat.title}>
-              <div className="stat-card-top">
-                <div className={`stat-icon ${stat.color}`}>
-                  <Icon size={21} />
-                </div>
-
-                <button
-                  className="icon-button"
-                  aria-label="More options"
-                >
-                  <MoreHorizontal size={21} />
-                </button>
-              </div>
-
-              <p className="stat-title">{stat.title}</p>
-
-              <h2>{stat.value}</h2>
-
-              <div className="stat-footer">
-                <span
-                  className={
-                    stat.positive ? "positive-change" : "negative-change"
-                  }
-                >
-                  <ChangeIcon size={15} />
-                  {stat.change}
-                </span>
-
-                <span>{stat.description}</span>
-              </div>
-            </div>
-          );
-        })}
-      </section>
-
-      <section className="dashboard-grid">
-        <div className="panel performance-panel">
-          <div className="panel-header">
-            <div>
-              <h2>Campaign Performance</h2>
-              <p>Your notification activity overview</p>
-            </div>
-
-            <select defaultValue="7days" aria-label="Performance period">
-              <option value="7days">Last 7 days</option>
-              <option value="30days">Last 30 days</option>
-              <option value="90days">Last 90 days</option>
-            </select>
-          </div>
-
-          <div className="performance-summary">
-            <div>
-              <span>Total notifications</span>
-              <h3>24,680</h3>
-            </div>
-
-            <span className="positive-change">
-              <ArrowUpRight size={15} />
-              14.6%
-            </span>
-          </div>
-
-          <div className="chart-placeholder">
-            <div className="chart-y-labels">
-              <span>5k</span>
-              <span>4k</span>
-              <span>3k</span>
-              <span>2k</span>
-              <span>1k</span>
-              <span>0</span>
-            </div>
-
-            <div className="chart-area">
-              {[45, 65, 50, 80, 58, 90, 72].map(
-                (height, index) => (
-                  <div className="chart-column" key={index}>
-                    <div
-                      className="chart-bar"
-                      style={{ height: `${height}%` }}
-                    />
-                    <span>
-                      {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"][index]}
-                    </span>
-                  </div>
-                )
-              )}
-            </div>
-          </div>
+      {loading && (
+        <div className="panel" style={{ padding: "30px", textAlign: "center" }}>
+          <RefreshCw size={22} className="animate-spin" />
+          <p style={{ marginTop: "12px" }}>Loading dashboard data...</p>
         </div>
+      )}
 
-        <div className="panel quick-panel">
-          <div className="panel-header">
-            <div>
-              <h2>Quick Actions</h2>
-              <p>Manage your workspace</p>
-            </div>
-          </div>
-
-          <div className="quick-actions">
-            <button className="quick-action">
-              <span className="quick-action-icon blue">
-                <Plus size={20} />
-              </span>
-              <span>
-                <strong>Create Campaign</strong>
-                <small>Send a notification campaign</small>
-              </span>
-              <ArrowUpRight size={17} />
-            </button>
-
-            <button className="quick-action">
-              <span className="quick-action-icon purple">
-                <Users size={20} />
-              </span>
-              <span>
-                <strong>View Subscribers</strong>
-                <small>Manage your audience</small>
-              </span>
-              <ArrowUpRight size={17} />
-            </button>
-
-            <button className="quick-action">
-              <span className="quick-action-icon orange">
-                <Smartphone size={20} />
-              </span>
-              <span>
-                <strong>Manage Devices</strong>
-                <small>View connected devices</small>
-              </span>
-              <ArrowUpRight size={17} />
-            </button>
-
-            <button className="quick-action">
-              <span className="quick-action-icon green">
-                <Bell size={20} />
-              </span>
-              <span>
-                <strong>Applications</strong>
-                <small>Manage your applications</small>
-              </span>
-              <ArrowUpRight size={17} />
-            </button>
-          </div>
-        </div>
-      </section>
-
-      <section className="panel campaigns-panel">
-        <div className="panel-header">
-          <div>
-            <h2>Recent Campaigns</h2>
-            <p>Track your latest notification campaigns</p>
-          </div>
-
-          <button className="text-button">
-            View all campaigns
-            <ArrowUpRight size={16} />
+      {!loading && error && (
+        <div className="panel" style={{ padding: "24px" }}>
+          <p style={{ color: "#dc2626", marginBottom: "14px" }}>
+            {error}
+          </p>
+          <button className="primary-button" onClick={retryLoading}>
+            <RefreshCw size={17} />
+            Retry
           </button>
         </div>
+      )}
 
-        <div className="table-wrapper">
-          <table className="campaign-table">
-            <thead>
-              <tr>
-                <th>CAMPAIGN NAME</th>
-                <th>AUDIENCE</th>
-                <th>DATE</th>
-                <th>STATUS</th>
-                <th>NOTIFICATIONS SENT</th>
-                <th></th>
-              </tr>
-            </thead>
+      {!loading && !error && dashboard && (
+        <>
+          <section className="stats-grid">
+            {stats.map((stat) => {
+              const Icon = stat.icon;
 
-            <tbody>
-              {campaigns.map((campaign) => (
-                <tr key={campaign.name}>
-                  <td>
-                    <strong>{campaign.name}</strong>
-                  </td>
-                  <td>{campaign.audience}</td>
-                  <td>{campaign.date}</td>
-                  <td>
-                    <span
-                      className={`status-badge ${campaign.status.toLowerCase()}`}
-                    >
-                      {campaign.status}
+              return (
+                <div className="stat-card" key={stat.title}>
+                  <div className="stat-card-top">
+                    <div className={`stat-icon ${stat.color}`}>
+                      <Icon size={21} />
+                    </div>
+
+                    <span className="icon-button">
+                      <MoreHorizontal size={21} />
                     </span>
-                  </td>
-                  <td>{campaign.sent}</td>
-                  <td>
-                    <button
-                      className="icon-button"
-                      aria-label={`Options for ${campaign.name}`}
-                    >
-                      <MoreHorizontal size={20} />
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </section>
+                  </div>
+
+                  <p className="stat-title">{stat.title}</p>
+
+                  <h2>{stat.value}</h2>
+
+                  <div className="stat-footer">
+                    <span>{stat.description}</span>
+                  </div>
+                </div>
+              );
+            })}
+          </section>
+
+          <section className="dashboard-grid">
+            <div className="panel performance-panel">
+              <div className="panel-header">
+                <div>
+                  <h2>Campaign Performance</h2>
+                  <p>Notifications sent during the last 7 days</p>
+                </div>
+
+                <span>Last 7 days</span>
+              </div>
+
+              <div className="performance-summary">
+                <div>
+                  <span>Notifications sent</span>
+                  <h3>{formatNumber(last7DaysSent)}</h3>
+                </div>
+              </div>
+
+              <div className="chart-placeholder">
+                <div className="chart-y-labels">
+                  <span>{formatNumber(Math.ceil(chartMax))}</span>
+                  <span>{formatNumber(Math.ceil(chartMax * 0.75))}</span>
+                  <span>{formatNumber(Math.ceil(chartMax * 0.5))}</span>
+                  <span>{formatNumber(Math.ceil(chartMax * 0.25))}</span>
+                  <span>0</span>
+                </div>
+
+                <div className="chart-area">
+                  {dashboard.last7Days.map((day) => {
+                    const height =
+                      day.sent > 0
+                        ? Math.max((day.sent / chartMax) * 100, 3)
+                        : 0;
+
+                    return (
+                      <div className="chart-column" key={day.date}>
+                        <div
+                          className="chart-bar"
+                          style={{ height: `${height}%` }}
+                          title={`${formatNumber(day.sent)} notifications sent`}
+                        />
+                        <span>
+                          {new Date(`${day.date}T00:00:00Z`).toLocaleDateString(
+                            "en-US",
+                            { weekday: "short", timeZone: "UTC" }
+                          )}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+
+            <div className="panel quick-panel">
+              <div className="panel-header">
+                <div>
+                  <h2>Quick Actions</h2>
+                  <p>Manage your workspace</p>
+                </div>
+              </div>
+
+              <div className="quick-actions">
+                <Link href="/campaigns" className="quick-action">
+                  <span className="quick-action-icon blue">
+                    <Plus size={20} />
+                  </span>
+                  <span>
+                    <strong>Create Campaign</strong>
+                    <small>Send a notification campaign</small>
+                  </span>
+                  <ArrowUpRight size={17} />
+                </Link>
+
+                <Link href="/subscribers" className="quick-action">
+                  <span className="quick-action-icon purple">
+                    <Users size={20} />
+                  </span>
+                  <span>
+                    <strong>View Subscribers</strong>
+                    <small>Manage your audience</small>
+                  </span>
+                  <ArrowUpRight size={17} />
+                </Link>
+
+                <Link href="/devices" className="quick-action">
+                  <span className="quick-action-icon orange">
+                    <Smartphone size={20} />
+                  </span>
+                  <span>
+                    <strong>Manage Devices</strong>
+                    <small>View connected devices</small>
+                  </span>
+                  <ArrowUpRight size={17} />
+                </Link>
+
+                <Link href="/applications" className="quick-action">
+                  <span className="quick-action-icon green">
+                    <Bell size={20} />
+                  </span>
+                  <span>
+                    <strong>Applications</strong>
+                    <small>Manage your applications</small>
+                  </span>
+                  <ArrowUpRight size={17} />
+                </Link>
+              </div>
+            </div>
+          </section>
+
+          <section className="panel campaigns-panel">
+            <div className="panel-header">
+              <div>
+                <h2>Recent Campaigns</h2>
+                <p>Track your latest notification campaigns</p>
+              </div>
+
+              <Link href="/campaigns" className="text-button">
+                View all campaigns
+                <ArrowUpRight size={16} />
+              </Link>
+            </div>
+
+            <div className="table-wrapper">
+              <table className="campaign-table">
+                <thead>
+                  <tr>
+                    <th>CAMPAIGN NAME</th>
+                    <th>APPLICATION</th>
+                    <th>DATE</th>
+                    <th>STATUS</th>
+                    <th>NOTIFICATIONS SENT</th>
+                    <th></th>
+                  </tr>
+                </thead>
+
+                <tbody>
+                  {dashboard.recentCampaigns.length > 0 ? (
+                    dashboard.recentCampaigns.map(
+                      (campaign: RecentCampaign) => (
+                        <tr key={campaign._id}>
+                          <td>
+                            <strong>{campaign.name}</strong>
+                          </td>
+                          <td>{campaign.app?.name || "—"}</td>
+                          <td>{formatDate(campaign.createdAt)}</td>
+                          <td>
+                            <span
+                              className={`status-badge ${campaign.status.toLowerCase()}`}
+                            >
+                              {formatStatus(campaign.status)}
+                            </span>
+                          </td>
+                          <td>
+                            {formatNumber(campaign.statistics?.sent || 0)}
+                          </td>
+                          <td>
+                            <Link
+                              href="/campaigns"
+                              className="icon-button"
+                              aria-label={`View ${campaign.name}`}
+                            >
+                              <ArrowUpRight size={18} />
+                            </Link>
+                          </td>
+                        </tr>
+                      )
+                    )
+                  ) : (
+                    <tr>
+                      <td
+                        colSpan={6}
+                        style={{ textAlign: "center", padding: "30px" }}
+                      >
+                        No campaigns found. Create your first campaign to get
+                        started.
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          <section
+            className="panel"
+            style={{ padding: "20px", marginTop: "20px" }}
+          >
+            <h2>Workspace Summary</h2>
+            <p>
+              Applications: {formatNumber(dashboard.applications.total)}
+              {" · "}
+              Active subscribers: {formatNumber(dashboard.subscribers.active)}
+              {" · "}
+              Scheduled campaigns: {formatNumber(dashboard.campaigns.scheduled)}
+              {" · "}
+              Failed campaigns: {formatNumber(dashboard.campaigns.failed)}
+            </p>
+          </section>
+        </>
+      )}
     </div>
   );
 }

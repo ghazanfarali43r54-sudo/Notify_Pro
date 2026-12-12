@@ -1,7 +1,9 @@
+
 const express = require("express");
 const router = express.Router();
 
 const {
+  getPushConfig,
   registerDevice,
   getAppDevices,
 } = require("../controllers/deviceController");
@@ -16,6 +18,13 @@ const {
   validateRegisterDevice,
   validateDeviceAppId,
 } = require("../validators/deviceValidator");
+
+// Get public Web Push configuration
+router.get(
+  "/config",
+  publicAppAuth,
+  getPushConfig
+);
 
 // Public website device registration
 router.post(

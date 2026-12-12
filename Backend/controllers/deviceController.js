@@ -1,5 +1,23 @@
+
 const asyncHandler = require("../utils/asyncHandler");
 const deviceService = require("../services/deviceService");
+
+// Get public Web Push configuration
+const getPushConfig = asyncHandler(async (req, res) => {
+  const publicKey = process.env.VAPID_PUBLIC_KEY;
+
+  if (!publicKey) {
+    return res.status(500).json({
+      success: false,
+      message: "Push notification configuration is unavailable",
+    });
+  }
+
+  res.status(200).json({
+    success: true,
+    vapidPublicKey: publicKey,
+  });
+});
 
 // Register device
 const registerDevice = asyncHandler(async (req, res) => {
@@ -38,6 +56,7 @@ const getAppDevices = asyncHandler(async (req, res) => {
 });
 
 module.exports = {
+  getPushConfig,
   registerDevice,
   getAppDevices,
 };
