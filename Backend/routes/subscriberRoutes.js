@@ -1,3 +1,4 @@
+
 const express = require("express");
 const router = express.Router();
 
@@ -9,9 +10,15 @@ const {
 } = require("../controllers/subscriberController");
 
 const { protect } = require("../middleware/authMiddleware");
+
 const {
   publicAppAuth,
 } = require("../middleware/publicAppMiddleware");
+
+const {
+  subscriberRegisterLimiter,
+  subscriberUnsubscribeLimiter,
+} = require("../middleware/publicApiRateLimit");
 
 const {
   validateRegisterSubscriber,
@@ -24,6 +31,7 @@ const {
 // Public website routes
 router.post(
   "/register",
+  subscriberRegisterLimiter,
   publicAppAuth,
   validateRegisterSubscriber,
   registerSubscriber
@@ -31,6 +39,7 @@ router.post(
 
 router.post(
   "/unsubscribe",
+  subscriberUnsubscribeLimiter,
   publicAppAuth,
   validateUnsubscribeSubscriber,
   unsubscribeSubscriber

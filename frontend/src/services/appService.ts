@@ -4,6 +4,9 @@ import type {
   Application,
   ApplicationResponse,
   Platform,
+  RegenerateApiKeyResponse,
+  ApplicationStatusResponse,
+  DeleteApplicationResponse,
 } from "@/types/app";
 
 function requireToken(): string {
@@ -63,4 +66,41 @@ export async function updateApplication(
     token: requireToken(),
     body: JSON.stringify(data),
   });
+}
+export async function regenerateApplicationApiKey(
+  id: string
+): Promise<RegenerateApiKeyResponse> {
+  return apiRequest<RegenerateApiKeyResponse>(
+    `/api/apps/${id}/regenerate-api-key`,
+    {
+      method: "POST",
+      token: requireToken(),
+    }
+  );
+}
+
+export async function updateApplicationStatus(
+  id: string,
+  status: "active" | "suspended"
+) {
+  return apiRequest<ApplicationStatusResponse>(
+    `/api/apps/${id}/status`,
+    {
+      method: "PATCH",
+      token: requireToken(),
+      body: JSON.stringify({ status }),
+    }
+  );
+}
+
+export async function deleteApplication(
+  id: string
+) {
+  return apiRequest<DeleteApplicationResponse>(
+    `/api/apps/${id}`,
+    {
+      method: "DELETE",
+      token: requireToken(),
+    }
+  );
 }

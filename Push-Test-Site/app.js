@@ -1,4 +1,3 @@
-
 const API_URL = "http://localhost:5001";
 
 const statusElement = document.getElementById("status");
@@ -9,10 +8,8 @@ function showStatus(message) {
 }
 
 function urlBase64ToUint8Array(base64String) {
-  const padding = "=".repeat((4 - base64String.length % 4) % 4);
-  const base64 = (base64String + padding)
-    .replace(/-/g, "+")
-    .replace(/_/g, "/");
+  const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
+  const base64 = (base64String + padding).replace(/-/g, "+").replace(/_/g, "/");
 
   const rawData = atob(base64);
   const outputArray = new Uint8Array(rawData.length);
@@ -40,9 +37,9 @@ async function apiPost(endpoint, appId, body) {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
-      "x-notify-app-id": appId
+      "x-notify-app-id": appId,
     },
-    body: JSON.stringify(body)
+    body: JSON.stringify(body),
   });
 
   const data = await response.json();
@@ -91,8 +88,8 @@ async function enableNotifications() {
 
     const configResponse = await fetch(`${API_URL}/api/devices/config`, {
       headers: {
-        "x-notify-app-id": appId
-      }
+        "x-notify-app-id": appId,
+      },
     });
 
     const config = await configResponse.json();
@@ -105,12 +102,24 @@ async function enableNotifications() {
 
     let subscription = await registration.pushManager.getSubscription();
 
-    if (!subscription) {
-      subscription = await registration.pushManager.subscribe({
-        userVisibleOnly: true,
-        applicationServerKey: urlBase64ToUint8Array(config.vapidPublicKey)
-      });
+    // Remove old subscription so it cannot retain an outdated VAPID key.
+    if (subscription) {
+      const unsubscribed = await subscription.unsubscribe();
+
+      if (!unsubscribed) {
+        throw new Error("Could not remove the previous push subscription.");
+      }
+
+      console.log("Previous push subscription removed.");
     }
+
+    // Create a fresh subscription using the selected application's VAPID key.
+    subscription = await registration.pushManager.subscribe({
+      userVisibleOnly: true,
+      applicationServerKey: urlBase64ToUint8Array(config.vapidPublicKey),
+    });
+
+    console.log("Fresh push subscription created.");
 
     showStatus("Registering subscriber...");
 
@@ -128,23 +137,28 @@ async function enableNotifications() {
         externalId,
         name,
         email,
-        consent: { granted: true }
+        consent: { granted: true },
       }
     );
 
-    const subscriber = subscriberResponse.subscriber || subscriberResponse.data?.subscriber;
+    const subscriber =
+      subscriberResponse.subscriber || subscriberResponse.data?.subscriber;
 
     if (!subscriber?._id) {
-      throw new Error("Subscriber registration succeeded but no subscriber ID was returned. Check the API response.");
+      throw new Error(
+        "Subscriber registration succeeded but no subscriber ID was returned. Check the API response."
+      );
     }
 
     showStatus("Registering browser device...");
 
-    let deviceId = localStorage.getItem("notify_pro_device_id");
+    const deviceStorageKey = `notify_pro_device_id_${appId}`;
+
+    let deviceId = localStorage.getItem(deviceStorageKey);
 
     if (!deviceId) {
       deviceId = crypto.randomUUID();
-      localStorage.setItem("notify_pro_device_id", deviceId);
+      localStorage.setItem(deviceStorageKey, deviceId);
     }
 
     const subscriptionData = subscription.toJSON();
@@ -158,18 +172,17 @@ async function enableNotifications() {
         endpoint: subscriptionData.endpoint,
         keys: {
           p256dh: subscriptionData.keys.p256dh,
-          auth: subscriptionData.keys.auth
+          auth: subscriptionData.keys.auth,
         },
-        expirationTime: subscription.expirationTime ?? null
-      }
+        expirationTime: subscription.expirationTime ?? null,
+      },
     });
 
     showStatus(
       "Success! Notifications enabled.\n\n" +
-      `Subscriber ID: ${subscriber._id}\n` +
-      `Device ID: ${deviceId}`
+        `Subscriber ID: ${subscriber._id}\n` +
+        `Device ID: ${deviceId}`
     );
-
   } catch (error) {
     console.error("Push registration error:", error);
     showStatus("Error: " + error.message);
@@ -179,5 +192,3 @@ async function enableNotifications() {
 }
 
 enableButton.addEventListener("click", enableNotifications);
-
-

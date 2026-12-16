@@ -71,6 +71,12 @@ const sendCampaign = async (userId, appId, campaignId) => {
   if (!app) {
     throw new AppError("Application not found", 404);
   }
+  if (app.status !== "active") {
+    throw new AppError(
+      "This application is suspended and cannot send campaigns",
+      403
+    );
+  }
   if (
     !app.vapidPublicKey ||
     !app.vapidPrivateKeyEncrypted ||
@@ -101,6 +107,7 @@ const sendCampaign = async (userId, appId, campaignId) => {
       400
     );
   }
+  const previousCampaignStatus = existingCampaign.status;
 
   // Atomically claim the campaign to prevent duplicate sending
   const campaign = await Campaign.findOneAndUpdate(
@@ -122,6 +129,35 @@ const sendCampaign = async (userId, appId, campaignId) => {
     throw new AppError("Campaign cannot be sent in its current status", 400);
   }
 
+  // Recheck application status after claiming the campaign
+  const activeApp = await App.findOne({
+    _id: app._id,
+    userId,
+    status: "active",
+  }).select("_id");
+
+  if (!activeApp) {
+    await Campaign.updateOne(
+      {
+        _id: campaign._id,
+        app: app._id,
+        status: "processing",
+      },
+      {
+        $set: {
+          status: previousCampaignStatus,
+        },
+        $unset: {
+          startedAt: 1,
+        },
+      }
+    );
+
+    throw new AppError(
+      "Application was suspended. Campaign delivery was stopped.",
+      403
+    );
+  }
   try {
     // Find active devices and load their subscriber details
     const devices = await Device.find({

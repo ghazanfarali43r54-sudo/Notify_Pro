@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState, } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   Megaphone,
   Plus,
@@ -102,13 +102,12 @@ export default function CampaignsPage() {
   }, [success]);
 
   const [showForm, setShowForm] = useState(false);
-  const [editingCampaign, setEditingCampaign] =
-    useState<Campaign | null>(null);
+  const [editingCampaign, setEditingCampaign] = useState<Campaign | null>(null);
 
   const [form, setForm] = useState(initialForm);
-  const [scheduleValues, setScheduleValues] = useState<
-    Record<string, string>
-  >({});
+  const [scheduleValues, setScheduleValues] = useState<Record<string, string>>(
+    {}
+  );
 
   // Load applications when the page opens
   useEffect(() => {
@@ -129,9 +128,7 @@ export default function CampaignsPage() {
         if (ignore) return;
 
         setError(
-          err instanceof Error
-            ? err.message
-            : "Failed to load applications."
+          err instanceof Error ? err.message : "Failed to load applications."
         );
       } finally {
         if (!ignore) {
@@ -166,9 +163,7 @@ export default function CampaignsPage() {
         if (ignore) return;
 
         setError(
-          err instanceof Error
-            ? err.message
-            : "Failed to load campaigns."
+          err instanceof Error ? err.message : "Failed to load campaigns."
         );
       } finally {
         if (!ignore) {
@@ -183,6 +178,42 @@ export default function CampaignsPage() {
       ignore = true;
     };
   }, [selectedAppId, campaignsReloadKey]);
+
+  // Automatically refresh campaigns while delivery is pending
+  const hasPendingCampaigns = campaigns.some(
+    (campaign) =>
+      campaign.status === "scheduled" || campaign.status === "processing"
+  );
+
+  useEffect(() => {
+    if (!selectedAppId || !hasPendingCampaigns) return;
+
+    let ignore = false;
+    let requestInProgress = false;
+
+    const intervalId = window.setInterval(async () => {
+      if (requestInProgress) return;
+
+      requestInProgress = true;
+
+      try {
+        const result = await getCampaigns(selectedAppId);
+
+        if (!ignore) {
+          setCampaigns(result.campaigns);
+        }
+      } catch (err) {
+        console.error("Automatic campaign refresh failed:", err);
+      } finally {
+        requestInProgress = false;
+      }
+    }, 5000);
+
+    return () => {
+      ignore = true;
+      window.clearInterval(intervalId);
+    };
+  }, [selectedAppId, hasPendingCampaigns]);
 
   function reloadCampaigns() {
     setCampaignsReloadKey((key) => key + 1);
@@ -199,12 +230,7 @@ export default function CampaignsPage() {
     if (!term) return campaigns;
 
     return campaigns.filter((campaign) =>
-      [
-        campaign.name,
-        campaign.title || "",
-        campaign.message,
-        campaign.status,
-      ]
+      [campaign.name, campaign.title || "", campaign.message, campaign.status]
         .join(" ")
         .toLowerCase()
         .includes(term)
@@ -215,12 +241,8 @@ export default function CampaignsPage() {
     () => ({
       total: campaigns.length,
       drafts: campaigns.filter((item) => item.status === "draft").length,
-      scheduled: campaigns.filter(
-        (item) => item.status === "scheduled"
-      ).length,
-      completed: campaigns.filter(
-        (item) => item.status === "completed"
-      ).length,
+      scheduled: campaigns.filter((item) => item.status === "scheduled").length,
+      completed: campaigns.filter((item) => item.status === "completed").length,
     }),
     [campaigns]
   );
@@ -245,9 +267,7 @@ export default function CampaignsPage() {
       channels: campaign.channels,
       audienceType: campaign.audience.type,
       tagsText: JSON.stringify(campaign.audience.tags || {}, null, 2),
-      subscriberIdsText: (
-        campaign.audience.subscriberIds || []
-      ).join(", "),
+      subscriberIdsText: (campaign.audience.subscriberIds || []).join(", "),
     });
 
     setError("");
@@ -349,11 +369,7 @@ export default function CampaignsPage() {
       const payload = buildPayload();
 
       if (editingCampaign) {
-        await updateCampaign(
-          selectedAppId,
-          editingCampaign._id,
-          payload
-        );
+        await updateCampaign(selectedAppId, editingCampaign._id, payload);
         setSuccess("Campaign updated successfully.");
       } else {
         await createCampaign(selectedAppId, payload);
@@ -363,9 +379,7 @@ export default function CampaignsPage() {
       closeForm();
       reloadCampaigns();
     } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Unable to save campaign."
-      );
+      setError(err instanceof Error ? err.message : "Unable to save campaign.");
     } finally {
       setSaving(false);
     }
@@ -374,9 +388,7 @@ export default function CampaignsPage() {
   async function handleDelete(campaign: Campaign) {
     if (!selectedAppId) return;
 
-    const confirmed = window.confirm(
-      `Delete campaign "${campaign.name}"?`
-    );
+    const confirmed = window.confirm(`Delete campaign "${campaign.name}"?`);
 
     if (!confirmed) return;
 
@@ -475,9 +487,7 @@ export default function CampaignsPage() {
       setSuccess(result.message || "Campaign send request completed.");
       reloadCampaigns();
     } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Unable to send campaign."
-      );
+      setError(err instanceof Error ? err.message : "Unable to send campaign.");
     }
   }
 
@@ -587,10 +597,7 @@ export default function CampaignsPage() {
               </div>
             ) : filteredCampaigns.length === 0 ? (
               <div className="p-10 text-center">
-                <Megaphone
-                  className="mx-auto mb-3 text-gray-400"
-                  size={32}
-                />
+                <Megaphone className="mx-auto mb-3 text-gray-400" size={32} />
                 <h2 className="font-semibold">No campaigns found</h2>
                 <p className="mt-1 text-sm text-gray-500">
                   Create your first campaign for this application.
@@ -704,9 +711,7 @@ export default function CampaignsPage() {
                                 />
                                 <button
                                   title="Schedule campaign"
-                                  onClick={() =>
-                                    void handleSchedule(campaign)
-                                  }
+                                  onClick={() => void handleSchedule(campaign)}
                                   className="rounded p-2 text-purple-600 hover:bg-purple-50"
                                 >
                                   <CalendarClock size={16} />
@@ -849,21 +854,21 @@ export default function CampaignsPage() {
                 </label>
 
                 <div className="flex flex-wrap gap-4">
-                  {(
-                    ["web_push", "email", "sms"] as CampaignChannel[]
-                  ).map((channel) => (
-                    <label
-                      key={channel}
-                      className="flex items-center gap-2 text-sm"
-                    >
-                      <input
-                        type="checkbox"
-                        checked={form.channels.includes(channel)}
-                        onChange={() => toggleChannel(channel)}
-                      />
-                      {channel}
-                    </label>
-                  ))}
+                  {(["web_push", "email", "sms"] as CampaignChannel[]).map(
+                    (channel) => (
+                      <label
+                        key={channel}
+                        className="flex items-center gap-2 text-sm"
+                      >
+                        <input
+                          type="checkbox"
+                          checked={form.channels.includes(channel)}
+                          onChange={() => toggleChannel(channel)}
+                        />
+                        {channel}
+                      </label>
+                    )
+                  )}
                 </div>
               </div>
 
@@ -926,9 +931,9 @@ export default function CampaignsPage() {
                     placeholder="ID1, ID2, ID3"
                   />
                   <p className="mt-1 text-xs text-gray-500">
-                    Separate subscriber IDs with commas. Only active,
-                    consented subscribers belonging to this application
-                    are accepted by the backend.
+                    Separate subscriber IDs with commas. Only active, consented
+                    subscribers belonging to this application are accepted by
+                    the backend.
                   </p>
                 </div>
               )}
@@ -951,8 +956,8 @@ export default function CampaignsPage() {
                   {saving
                     ? "Saving..."
                     : editingCampaign
-                      ? "Update Campaign"
-                      : "Create Campaign"}
+                    ? "Update Campaign"
+                    : "Create Campaign"}
                 </button>
               </div>
             </form>

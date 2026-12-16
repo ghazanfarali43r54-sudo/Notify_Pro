@@ -55,6 +55,11 @@ const sendWebPushNotification = async (
       statusCode: response.statusCode,
     };
   } catch (error) {
+     console.error("WEB PUSH ERROR:", {
+      statusCode: error.statusCode || null,
+      message: error.message || "Unknown push error",
+      body: error.body || null,
+    });
     if (error.statusCode === 404 || error.statusCode === 410) {
       return {
         success: false,
@@ -64,6 +69,7 @@ const sendWebPushNotification = async (
       };
     }
 
+    
     return {
       success: false,
       expired: false,

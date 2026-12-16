@@ -9,13 +9,17 @@ const deviceRoutes = require("./routes/deviceRoutes");
 const errorMiddleware = require("./middleware/errorMiddleware");
 const campaignRoutes = require("./routes/campaignRoutes");
 const dashboardRoutes = require("./routes/dashboardRoutes");
+const { startCampaignScheduler } = require("./services/campaignSchedulerService");
 const cors = require("cors");
+const corsOptions = require("./config/corsOptions");
+const helmet = require("helmet");
 
 const app = express();
 
 // Middleware
-app.use(cors());
-app.use(express.json());
+app.use(helmet());
+app.use(cors(corsOptions));
+app.use(express.json({ limit: "100kb" }));
 app.use("/api/auth", authRoutes);
 app.use("/api/apps", appRoutes);
 app.use("/api/private", privateApiRoutes);
@@ -39,6 +43,7 @@ app.get("/api/health", (req, res) => {
 const startServer = async () => {
   try {
     await connectDB();
+    startCampaignScheduler();
 
     const PORT = process.env.PORT || 5001;
 

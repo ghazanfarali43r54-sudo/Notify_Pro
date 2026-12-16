@@ -11,12 +11,17 @@ import {
   X,
   RefreshCw,
   KeyRound,
+  Power,
+  Trash2,
 } from "lucide-react";
 
 import {
   createApplication,
   getApplications,
   updateApplication,
+  regenerateApplicationApiKey,
+  updateApplicationStatus,
+  deleteApplication,
 } from "@/services/appService";
 
 import type { Application, Platform } from "@/types/app";
@@ -45,8 +50,23 @@ export default function ApplicationsPage() {
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [regenerating, setRegenerating] = useState(false);
+  const [statusUpdatingId, setStatusUpdatingId] = useState<string | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+
+  const [regenerateTarget, setRegenerateTarget] = useState<Application | null>(
+    null
+  );
+
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
+
+  useEffect(() => {
+    if (!success) return;
+
+    const timeoutId = window.setTimeout(() => setSuccess(""), 2500);
+    return () => window.clearTimeout(timeoutId);
+  }, [success]);
 
   const loadApplications = useCallback(async () => {
     try {
@@ -61,7 +81,6 @@ export default function ApplicationsPage() {
     }
   }, []);
 
-  // Used by the Refresh button (called from a click, not from an effect)
   const refreshApplications = useCallback(async () => {
     setLoading(true);
     setError("");
@@ -115,11 +134,13 @@ export default function ApplicationsPage() {
 
   function startEditing(app: Application) {
     setEditingId(app.id);
+
     setForm({
       name: app.name,
       websiteUrl: app.websiteUrl,
       platforms: [...app.platforms],
     });
+
     setError("");
     setSuccess("");
 
@@ -173,6 +194,97 @@ export default function ApplicationsPage() {
     }
   }
 
+  async function handleRegenerateApiKey() {
+    if (!regenerateTarget || regenerating) return;
+
+    setError("");
+    setSuccess("");
+    setNewApiKey(null);
+    setRegenerating(true);
+
+    try {
+      const result = await regenerateApplicationApiKey(regenerateTarget.id);
+
+      setNewApiKey(result.apiKey);
+
+      setSuccess(
+        `API key regenerated successfully for ${regenerateTarget.name}.`
+      );
+
+      setRegenerateTarget(null);
+
+      await loadApplications();
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Unable to regenerate API key."
+      );
+    } finally {
+      setRegenerating(false);
+    }
+  }
+
+  async function handleToggleStatus(app: Application) {
+    const nextStatus = app.status === "active" ? "suspended" : "active";
+
+    const confirmed = window.confirm(
+      nextStatus === "suspended"
+        ? `Suspend "${app.name}"? Its public API and campaign delivery will stop until it is activated again.`
+        : `Activate "${app.name}" again?`
+    );
+
+    if (!confirmed || statusUpdatingId || deletingId) return;
+
+    setError("");
+    setSuccess("");
+    setStatusUpdatingId(app.id);
+
+    try {
+      const result = await updateApplicationStatus(app.id, nextStatus);
+
+      setSuccess(result.message);
+      await loadApplications();
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Unable to update application status."
+      );
+    } finally {
+      setStatusUpdatingId(null);
+    }
+  }
+
+  async function handleDeleteApplication(app: Application) {
+    const confirmed = window.confirm(
+      `PERMANENTLY DELETE "${app.name}"?\n\nThis will permanently delete the application, all its subscribers, devices, and campaigns. This action cannot be undone.`
+    );
+
+    if (!confirmed || deletingId || statusUpdatingId) return;
+
+    setError("");
+    setSuccess("");
+    setDeletingId(app.id);
+
+    try {
+      const result = await deleteApplication(app.id);
+
+      if (editingId === app.id) {
+        resetForm();
+      }
+
+      setSuccess(result.message);
+      await loadApplications();
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Unable to delete application."
+      );
+
+      await loadApplications();
+    } finally {
+      setDeletingId(null);
+    }
+  }
+
   async function copyApiKey() {
     if (!newApiKey) return;
 
@@ -190,6 +302,7 @@ export default function ApplicationsPage() {
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold text-gray-900">Applications</h1>
+
           <p className="mt-1 text-sm text-gray-500">
             Manage the websites and applications connected to Notify Pro.
           </p>
@@ -201,6 +314,7 @@ export default function ApplicationsPage() {
             resetForm();
             setError("");
             setSuccess("");
+            setNewApiKey(null);
           }}
           className="flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-blue-700"
         >
@@ -222,7 +336,7 @@ export default function ApplicationsPage() {
         </div>
       )}
 
-      {/* Newly created API key */}
+      {/* Newly generated API key */}
       {newApiKey && (
         <div className="rounded-xl border border-amber-300 bg-amber-50 p-5">
           <div className="flex items-center gap-2 font-semibold text-amber-900">
@@ -232,7 +346,7 @@ export default function ApplicationsPage() {
 
           <p className="mt-2 text-sm text-amber-800">
             Copy and securely save this key now. It is only returned when the
-            application is created.
+            application is created or its API key is regenerated.
           </p>
 
           <div className="mt-4 flex flex-wrap items-center gap-2">
@@ -267,6 +381,7 @@ export default function ApplicationsPage() {
             <h2 className="text-lg font-semibold text-gray-900">
               {editingId ? "Edit application" : "Create application"}
             </h2>
+
             <p className="mt-1 text-sm text-gray-500">
               Enter your application details.
             </p>
@@ -391,6 +506,7 @@ export default function ApplicationsPage() {
             <h2 className="text-lg font-semibold text-gray-900">
               Your applications
             </h2>
+
             <p className="mt-1 text-sm text-gray-500">
               {applications.length} application
               {applications.length === 1 ? "" : "s"} registered
@@ -479,21 +595,68 @@ export default function ApplicationsPage() {
                     ))}
                   </div>
 
-                  <div className="mt-5 flex items-center justify-between border-t border-gray-100 pt-4">
+                  <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-gray-100 pt-4">
                     <span className="text-xs text-gray-400">
                       {app.createdAt
                         ? new Date(app.createdAt).toLocaleDateString()
                         : ""}
                     </span>
 
-                    <button
-                      type="button"
-                      onClick={() => startEditing(app)}
-                      className="flex items-center gap-2 rounded-lg border border-gray-200 px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
-                    >
-                      <Pencil size={15} />
-                      Edit
-                    </button>
+                    <div className="flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setError("");
+                          setSuccess("");
+                          setRegenerateTarget(app);
+                        }}
+                        className="flex items-center gap-2 rounded-lg border border-amber-200 px-3 py-2 text-sm font-medium text-amber-700 hover:bg-amber-50"
+                      >
+                        <RefreshCw size={15} />
+                        Regenerate Key
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => startEditing(app)}
+                        className="flex items-center gap-2 rounded-lg border border-gray-200 px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
+                      >
+                        <Pencil size={15} />
+                        Edit
+                      </button>
+
+                      <button
+                        type="button"
+                        disabled={
+                          statusUpdatingId !== null || deletingId !== null
+                        }
+                        onClick={() => void handleToggleStatus(app)}
+                        className={`flex items-center gap-2 rounded-lg border px-3 py-2 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-50 ${
+                          app.status === "active"
+                            ? "border-gray-200 text-gray-700 hover:bg-gray-50"
+                            : "border-green-200 text-green-700 hover:bg-green-50"
+                        }`}
+                      >
+                        <Power size={15} />
+                        {statusUpdatingId === app.id
+                          ? "Updating..."
+                          : app.status === "active"
+                          ? "Suspend"
+                          : "Activate"}
+                      </button>
+
+                      <button
+                        type="button"
+                        disabled={
+                          statusUpdatingId !== null || deletingId !== null
+                        }
+                        onClick={() => void handleDeleteApplication(app)}
+                        className="flex items-center gap-2 rounded-lg border border-red-200 px-3 py-2 text-sm font-medium text-red-700 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50"
+                      >
+                        <Trash2 size={15} />
+                        {deletingId === app.id ? "Deleting..." : "Delete"}
+                      </button>
+                    </div>
                   </div>
                 </div>
               </article>
@@ -501,6 +664,59 @@ export default function ApplicationsPage() {
           </div>
         )}
       </section>
+
+      {/* API Key Regeneration Confirmation Modal */}
+      {regenerateTarget && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="regenerate-title"
+        >
+          <div className="w-full max-w-md rounded-xl bg-white p-6 shadow-xl">
+            <div className="flex items-center gap-3">
+              <div className="rounded-full bg-amber-100 p-3 text-amber-700">
+                <KeyRound size={22} />
+              </div>
+
+              <h2
+                id="regenerate-title"
+                className="text-lg font-semibold text-gray-900"
+              >
+                Regenerate API Key?
+              </h2>
+            </div>
+
+            <p className="mt-4 text-sm leading-6 text-gray-600">
+              Are you sure you want to regenerate the API key for{" "}
+              <strong>{regenerateTarget.name}</strong>? The old API key will
+              immediately stop working. You will need to update your integration
+              with the new key.
+            </p>
+
+            <div className="mt-6 flex justify-end gap-3">
+              <button
+                type="button"
+                disabled={regenerating}
+                onClick={() => setRegenerateTarget(null)}
+                className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50"
+              >
+                Cancel
+              </button>
+
+              <button
+                type="button"
+                disabled={regenerating}
+                onClick={handleRegenerateApiKey}
+                className="flex items-center gap-2 rounded-lg bg-amber-600 px-4 py-2 text-sm font-medium text-white hover:bg-amber-700 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                <RefreshCw size={15} />
+                {regenerating ? "Regenerating..." : "Confirm Regeneration"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

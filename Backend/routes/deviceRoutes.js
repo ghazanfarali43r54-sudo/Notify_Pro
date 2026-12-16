@@ -15,6 +15,10 @@ const {
 } = require("../middleware/publicAppMiddleware");
 
 const {
+  deviceRegisterLimiter,
+} = require("../middleware/publicApiRateLimit");
+
+const {
   validateRegisterDevice,
   validateDeviceAppId,
 } = require("../validators/deviceValidator");
@@ -29,6 +33,7 @@ router.get(
 // Public website device registration
 router.post(
   "/register",
+  deviceRegisterLimiter,
   publicAppAuth,
   validateRegisterDevice,
   registerDevice

@@ -4,17 +4,22 @@ const AppError = require("../utils/AppError");
 const errorMiddleware = (err, req, res, next) => {
   let error = err;
 
-  // MongoDB invalid ObjectId
+  if (error.type === "entity.too.large") {
+    error = new AppError("Request body is too large", 413);
+  }
+
+  if (error.type === "entity.parse.failed") {
+    error = new AppError("Invalid JSON request body", 400);
+  }
+
   if (error.name === "CastError") {
     error = new AppError("Invalid ID provided", 400);
   }
 
-  // MongoDB duplicate key
   if (error.code === 11000) {
     error = new AppError("This record already exists", 409);
   }
 
-  // Mongoose validation error
   if (error.name === "ValidationError") {
     error = new AppError(error.message, 400);
   }

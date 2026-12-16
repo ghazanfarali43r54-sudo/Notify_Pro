@@ -9,6 +9,9 @@ const {
   getMyApps,
   getAppById,
   updateApp,
+  updateAppStatus,
+  deleteApp,
+  regenerateApiKey,
 } = require("../controllers/appController");
 
 const {
@@ -20,16 +23,15 @@ const {
 // All application routes require authentication
 router.use(protect);
 
-// Create application
 router.post("/", validateCreateApp, createApp);
-
-// Get all applications
 router.get("/", getMyApps);
 
-// Get single application
 router.get("/:id", validateAppId, getAppById);
-
-// Update application
 router.put("/:id", validateAppId, validateUpdateApp, updateApp);
+
+router.patch("/:id/status", validateAppId, updateAppStatus);
+router.delete("/:id", validateAppId, deleteApp);
+
+router.post("/:id/regenerate-api-key", validateAppId, regenerateApiKey);
 
 module.exports = router;

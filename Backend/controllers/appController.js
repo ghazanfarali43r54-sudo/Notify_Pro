@@ -63,9 +63,63 @@ const updateApp = asyncHandler(async (req, res) => {
   });
 });
 
+// Regenerate API key
+const regenerateApiKey = asyncHandler(async (req, res) => {
+  const { app, apiKey } = await appService.regenerateApiKey(
+    req.user._id,
+    req.params.id
+  );
+
+  res.status(200).json({
+    success: true,
+    message: "API key regenerated successfully",
+    apiKey,
+    app: {
+      id: app._id,
+      name: app.name,
+      apiKeyPrefix: app.apiKeyPrefix,
+    },
+  });
+});
+
+// Activate or suspend application
+const updateAppStatus = asyncHandler(async (req, res) => {
+  const app = await appService.updateAppStatus(
+    req.user._id,
+    req.params.id,
+    req.body.status
+  );
+
+  res.status(200).json({
+    success: true,
+    message: `Application ${app.status === "active" ? "activated" : "suspended"} successfully`,
+    app,
+  });
+});
+
+// Permanently delete application
+const deleteApp = asyncHandler(async (req, res) => {
+  const deletedApp = await appService.deleteApp(
+    req.user._id,
+    req.params.id
+  );
+
+  res.status(200).json({
+    success: true,
+    message: "Application and all related data deleted successfully",
+    deletedApp,
+  });
+});
+
+
+
 module.exports = {
   createApp,
   getMyApps,
   getAppById,
   updateApp,
+  updateAppStatus,
+  deleteApp,
+  regenerateApiKey,
 };
+

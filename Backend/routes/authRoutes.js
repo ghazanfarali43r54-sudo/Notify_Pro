@@ -1,5 +1,5 @@
-const express = require("express");
 
+const express = require("express");
 const router = express.Router();
 
 const {
@@ -13,12 +13,37 @@ const {
 } = require("../validators/authValidator");
 
 const { protect } = require("../middleware/authMiddleware");
+const { rateLimit } = require("express-rate-limit");
+
+// Registration: maximum 5 attempts per 15 minutes per IP
+const registerLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 5,
+  standardHeaders: "draft-8",
+  legacyHeaders: false,
+  message: {
+    success: false,
+    message: "Too many registration attempts. Please try again after 15 minutes.",
+  },
+});
+
+// Login: maximum 10 attempts per 15 minutes per IP
+const loginLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 10,
+  standardHeaders: "draft-8",
+  legacyHeaders: false,
+  message: {
+    success: false,
+    message: "Too many login attempts. Please try again after 15 minutes.",
+  },
+});
 
 // Registration
-router.post("/register", validateRegister, registerUser);
+router.post("/register", registerLimiter, validateRegister, registerUser);
 
 // Login
-router.post("/login", validateLogin, loginUser);
+router.post("/login", loginLimiter, validateLogin, loginUser);
 
 // Get logged-in user
 router.get("/me", protect, (req, res) => {
