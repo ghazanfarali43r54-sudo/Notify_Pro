@@ -29,7 +29,7 @@ const registerSubscriber = async (appId, data) => {
         $set: subscriberData,
       },
       {
-        new: true,
+        returnDocument: "after",
         upsert: true,
         runValidators: true,
         setDefaultsOnInsert: true,
@@ -96,7 +96,7 @@ const updateSubscriber = async (
       $set: updates,
     },
     {
-      new: true,
+      returnDocument: "after",
       runValidators: true,
     }
   );
@@ -122,7 +122,7 @@ const unsubscribeSubscriber = async (appId, subscriberId) => {
       },
     },
     {
-      new: true,
+      returnDocument: "after",
       runValidators: true,
     }
   );

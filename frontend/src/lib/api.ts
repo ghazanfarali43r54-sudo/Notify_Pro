@@ -7,6 +7,13 @@ interface ApiOptions extends RequestInit {
   token?: string;
 }
 
+export class ApiError extends Error {
+  constructor(message: string, public readonly status: number) {
+    super(message);
+    this.name = "ApiError";
+  }
+}
+
 export async function apiRequest<T>(
   endpoint: string,
   options: ApiOptions = {}
@@ -15,6 +22,7 @@ export async function apiRequest<T>(
 
   const response = await fetch(`${API_URL}${endpoint}`, {
     ...requestOptions,
+    signal: requestOptions.signal ?? AbortSignal.timeout(15_000),
     headers: {
       "Content-Type": "application/json",
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
@@ -25,8 +33,9 @@ export async function apiRequest<T>(
   const data = await response.json().catch(() => ({}));
 
   if (!response.ok) {
-    throw new Error(
-      data.message || `Request failed with status ${response.status}`
+    throw new ApiError(
+      data.message || `Request failed with status ${response.status}`,
+      response.status
     );
   }
 

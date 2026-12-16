@@ -2,47 +2,23 @@
 const webpush = require("web-push");
 const AppError = require("../utils/AppError");
 
-let vapidConfigured = false;
-
-// Configure VAPID keys
-const configureVapid = () => {
-  if (vapidConfigured) {
-    return;
-  }
-
-  const publicKey = process.env.VAPID_PUBLIC_KEY;
-  const privateKey = process.env.VAPID_PRIVATE_KEY;
-  const subject = process.env.VAPID_SUBJECT;
-
-  if (!publicKey || !privateKey || !subject) {
-    throw new AppError(
-      "VAPID configuration is missing",
-      500
-    );
-  }
-
-  try {
-    webpush.setVapidDetails(
-      subject,
-      publicKey,
-      privateKey
-    );
-
-    vapidConfigured = true;
-  } catch (error) {
-    throw new AppError(
-      "VAPID configuration is invalid",
-      500
-    );
-  }
-};
-
-// Send one Web Push notification
+// Send one Web Push notification using the owning application's VAPID keys
 const sendWebPushNotification = async (
   pushSubscription,
-  notificationPayload
+  notificationPayload,
+  vapidDetails
 ) => {
-  configureVapid();
+  if (
+    !vapidDetails ||
+    !vapidDetails.subject ||
+    !vapidDetails.publicKey ||
+    !vapidDetails.privateKey
+  ) {
+    throw new AppError(
+      "Application VAPID configuration is missing",
+      500
+    );
+  }
 
   if (
     !pushSubscription ||
@@ -50,20 +26,14 @@ const sendWebPushNotification = async (
     !pushSubscription.keys?.p256dh ||
     !pushSubscription.keys?.auth
   ) {
-    throw new AppError(
-      "Invalid push subscription",
-      400
-    );
+    throw new AppError("Invalid push subscription", 400);
   }
 
   if (
     !notificationPayload ||
     typeof notificationPayload !== "object"
   ) {
-    throw new AppError(
-      "Invalid notification payload",
-      400
-    );
+    throw new AppError("Invalid notification payload", 400);
   }
 
   const payload = JSON.stringify(notificationPayload);
@@ -75,6 +45,7 @@ const sendWebPushNotification = async (
       {
         TTL: 60,
         urgency: "normal",
+        vapidDetails,
       }
     );
 
@@ -84,7 +55,6 @@ const sendWebPushNotification = async (
       statusCode: response.statusCode,
     };
   } catch (error) {
-    // Subscription is no longer valid
     if (error.statusCode === 404 || error.statusCode === 410) {
       return {
         success: false,
@@ -94,7 +64,6 @@ const sendWebPushNotification = async (
       };
     }
 
-    // Other delivery failures
     return {
       success: false,
       expired: false,

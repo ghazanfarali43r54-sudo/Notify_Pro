@@ -214,7 +214,7 @@ const scheduleCampaign = async (
       },
     },
     {
-      new: true,
+      returnDocument: "after",
       runValidators: true,
     }
   );
@@ -251,7 +251,7 @@ const cancelScheduledCampaign = async (
       },
     },
     {
-      new: true,
+      returnDocument: "after",
       runValidators: true,
     }
   );

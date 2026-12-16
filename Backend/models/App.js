@@ -1,4 +1,3 @@
-
 const mongoose = require("mongoose");
 const crypto = require("crypto");
 
@@ -62,7 +61,7 @@ const appSchema = new mongoose.Schema(
       default: "",
     },
 
-    vapidPrivateKey: {
+    vapidPrivateKeyEncrypted: {
       type: String,
       default: "",
       select: false,

@@ -6,3 +6,16 @@ dist/
 build/
 .DS_Store
 *.log
+# Backend database backups
+Backend/backups/
+
+# Environment secrets
+Backend/.env
+Frontend/.env.local
+
+# Dependencies and build files
+Backend/node_modules/
+Frontend/node_modules/
+Frontend/.next
+.new-app-encryption-key
+backups/

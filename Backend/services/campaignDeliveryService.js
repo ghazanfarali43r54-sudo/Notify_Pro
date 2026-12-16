@@ -1,14 +1,11 @@
-
 const mongoose = require("mongoose");
 
 const App = require("../models/App");
 const Campaign = require("../models/Campaign");
 const Device = require("../models/Device");
-
+const { decrypt } = require("../utils/encryption");
 const AppError = require("../utils/AppError");
-const {
-  sendWebPushNotification,
-} = require("./webPushService");
+const { sendWebPushNotification } = require("./webPushService");
 
 // Check whether a subscriber matches the campaign audience
 const matchesAudience = (subscriber, audience) => {
@@ -69,12 +66,24 @@ const sendCampaign = async (userId, appId, campaignId) => {
   const app = await App.findOne({
     _id: appId,
     userId,
-  });
+  }).select("+vapidPrivateKeyEncrypted");
 
   if (!app) {
     throw new AppError("Application not found", 404);
   }
+  if (
+    !app.vapidPublicKey ||
+    !app.vapidPrivateKeyEncrypted ||
+    !process.env.VAPID_SUBJECT
+  ) {
+    throw new AppError("Application Web Push configuration is incomplete", 500);
+  }
 
+  const vapidDetails = {
+    subject: process.env.VAPID_SUBJECT,
+    publicKey: app.vapidPublicKey,
+    privateKey: decrypt(app.vapidPrivateKeyEncrypted),
+  };
   // Find campaign belonging to this application
   const existingCampaign = await Campaign.findOne({
     _id: campaignId,
@@ -106,14 +115,11 @@ const sendCampaign = async (userId, appId, campaignId) => {
         startedAt: new Date(),
       },
     },
-    { new: true }
+    { returnDocument: "after" }
   );
 
   if (!campaign) {
-    throw new AppError(
-      "Campaign cannot be sent in its current status",
-      400
-    );
+    throw new AppError("Campaign cannot be sent in its current status", 400);
   }
 
   try {
@@ -170,7 +176,8 @@ const sendCampaign = async (userId, appId, campaignId) => {
 
         const result = await sendWebPushNotification(
           device.pushSubscription,
-          payload
+          payload,
+          vapidDetails
         );
 
         if (result.success) {
@@ -186,11 +193,7 @@ const sendCampaign = async (userId, appId, campaignId) => {
         }
       } catch (error) {
         failed++;
-        console.error(
-          "Device notification failed:",
-          device._id,
-          error.message
-        );
+        console.error("Device notification failed:", device._id, error.message);
       }
     }
 

@@ -112,14 +112,19 @@ const validateRegisterDevice = (req, res, next) => {
   }
 };
 
-// Validate application MongoDB ID
+// Validate the application identifier used for device lookup
 const validateDeviceAppId = (req, res, next) => {
-  if (!mongoose.Types.ObjectId.isValid(req.params.appId)) {
+  const appId = req.params.appId?.trim();
+
+  if (!appId) {
     return next(
-      new AppError("Invalid application ID", 400)
+      new AppError("Application ID is required", 400)
     );
   }
 
+  // Dashboard callers may pass Mongo's _id; SDK/Postman callers commonly
+  // have the public appId. Keep both identifiers usable for device lookup.
+  req.validatedAppId = appId;
   next();
 };
 

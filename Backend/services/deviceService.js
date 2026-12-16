@@ -2,6 +2,7 @@
 const Device = require("../models/Device");
 const Subscriber = require("../models/Subscriber");
 const App = require("../models/App");
+const mongoose = require("mongoose");
 const AppError = require("../utils/AppError");
 
 // Register or update browser device
@@ -55,7 +56,7 @@ const registerDevice = async (app, data) => {
       },
     },
     {
-      new: true,
+      returnDocument: "after",
       upsert: true,
       runValidators: true,
       setDefaultsOnInsert: true,
@@ -68,10 +69,14 @@ const registerDevice = async (app, data) => {
 // Get devices belonging to customer's application
 const getAppDevices = async (userId, appId) => {
   // Verify application ownership
-  const app = await App.findOne({
-    _id: appId,
-    userId,
-  });
+  const appLookup = { userId };
+  if (mongoose.Types.ObjectId.isValid(appId)) {
+    appLookup.$or = [{ _id: appId }, { appId }];
+  } else {
+    appLookup.appId = appId;
+  }
+
+  const app = await App.findOne(appLookup);
 
   if (!app) {
     throw new AppError("Application not found", 404);
