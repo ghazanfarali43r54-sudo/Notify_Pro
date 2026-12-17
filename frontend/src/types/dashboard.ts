@@ -1,3 +1,4 @@
+
 export interface DashboardOverview {
   applications: {
     total: number;
@@ -21,13 +22,21 @@ export interface DashboardOverview {
     total: number;
     draft: number;
     scheduled: number;
+    queued: number;
     processing: number;
     completed: number;
     failed: number;
     cancelled: number;
+
+    targeted: number;
+    pendingDeliveries: number;
+    processingDeliveries: number;
+    retrying: number;
     sent: number;
     delivered: number;
     failedDeliveries: number;
+    retried: number;
+
     clicked: number;
     opened: number;
   };
@@ -47,6 +56,7 @@ export interface RecentCampaign {
   title: string;
   status: string;
   channels: string[];
+
   statistics: {
     targeted: number;
     sent: number;
@@ -55,9 +65,11 @@ export interface RecentCampaign {
     clicked: number;
     opened: number;
   };
+
   scheduledAt?: string | null;
   createdAt: string;
   completedAt?: string | null;
+
   app?: {
     _id: string;
     name: string;

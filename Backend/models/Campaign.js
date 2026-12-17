@@ -1,4 +1,3 @@
-
 const mongoose = require("mongoose");
 
 const campaignSchema = new mongoose.Schema(
@@ -58,8 +57,7 @@ const campaignSchema = new mongoose.Schema(
       ],
       required: true,
       validate: {
-        validator: (channels) =>
-          Array.isArray(channels) && channels.length > 0,
+        validator: (channels) => Array.isArray(channels) && channels.length > 0,
         message: "At least one delivery channel is required",
       },
     },
@@ -156,6 +154,18 @@ const campaignSchema = new mongoose.Schema(
       },
 
       opened: {
+        type: Number,
+        default: 0,
+        min: 0,
+      },
+
+      retrying: {
+        type: Number,
+        default: 0,
+        min: 0,
+      },
+
+      retried: {
         type: Number,
         default: 0,
         min: 0,

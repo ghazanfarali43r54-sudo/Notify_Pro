@@ -3,6 +3,7 @@ const App = require("../models/App");
 const Subscriber = require("../models/Subscriber");
 const AppError = require("../utils/AppError");
 
+
 // Verify that the app belongs to the logged-in customer
 const getOwnedApp = async (userId, appId) => {
   const app = await App.findOne({

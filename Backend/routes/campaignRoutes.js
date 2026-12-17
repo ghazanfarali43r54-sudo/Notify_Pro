@@ -39,6 +39,20 @@ router.get(
   campaignController.getCampaignById
 );
 
+// Campaign delivery analytics
+router.get(
+  "/:appId/:campaignId/analytics",
+  validateCampaignParams,
+  campaignController.getCampaignAnalytics
+);
+
+// Paginated campaign delivery records
+router.get(
+  "/:appId/:campaignId/deliveries",
+  validateCampaignParams,
+  campaignController.getCampaignDeliveries
+);
+
 // Update campaign
 router.patch(
   "/:appId/:campaignId",

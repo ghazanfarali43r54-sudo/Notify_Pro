@@ -1,4 +1,3 @@
-
 import { apiRequest } from "@/lib/api";
 import { getToken } from "@/lib/auth";
 import type {
@@ -7,6 +6,8 @@ import type {
   CampaignPayload,
   CampaignsResponse,
   CampaignResponse,
+  CampaignAnalyticsResponse,
+  CampaignDeliveriesResponse,
 } from "@/types/campaign";
 
 function requireToken(): string {
@@ -41,10 +42,7 @@ export async function getCampaigns(appId: string) {
   };
 }
 
-export async function createCampaign(
-  appId: string,
-  data: CampaignPayload
-) {
+export async function createCampaign(appId: string, data: CampaignPayload) {
   return apiRequest<CampaignResponse>(`/api/campaigns/${appId}`, {
     method: "POST",
     token: requireToken(),
@@ -57,20 +55,14 @@ export async function updateCampaign(
   campaignId: string,
   data: CampaignPayload
 ) {
-  return apiRequest<CampaignResponse>(
-    `/api/campaigns/${appId}/${campaignId}`,
-    {
-      method: "PATCH",
-      token: requireToken(),
-      body: JSON.stringify(data),
-    }
-  );
+  return apiRequest<CampaignResponse>(`/api/campaigns/${appId}/${campaignId}`, {
+    method: "PATCH",
+    token: requireToken(),
+    body: JSON.stringify(data),
+  });
 }
 
-export async function deleteCampaign(
-  appId: string,
-  campaignId: string
-) {
+export async function deleteCampaign(appId: string, campaignId: string) {
   return apiRequest<CampaignActionResponse>(
     `/api/campaigns/${appId}/${campaignId}`,
     {
@@ -109,10 +101,7 @@ export async function cancelCampaignSchedule(
   );
 }
 
-export async function sendCampaign(
-  appId: string,
-  campaignId: string
-) {
+export async function sendCampaign(appId: string, campaignId: string) {
   return apiRequest<CampaignActionResponse>(
     `/api/campaigns/${appId}/${campaignId}/send`,
     {
@@ -120,4 +109,52 @@ export async function sendCampaign(
       token: requireToken(),
     }
   );
+}
+export async function getCampaignAnalytics(
+  appId: string,
+  campaignId: string
+) {
+  return apiRequest<CampaignAnalyticsResponse>(
+    `/api/campaigns/${appId}/${campaignId}/analytics`,
+    {
+      method: "GET",
+      token: requireToken(),
+    }
+  );
+}
+
+
+export async function getCampaignDeliveries(
+  appId: string,
+  campaignId: string,
+  options?: {
+    page?: number;
+    limit?: number;
+    status?: string;
+  }
+) {
+  const params = new URLSearchParams();
+
+  if (options?.page) {
+    params.set("page", String(options.page));
+  }
+
+  if (options?.limit) {
+    params.set("limit", String(options.limit));
+  }
+
+  if (options?.status) {
+    params.set("status", options.status);
+  }
+
+  const queryString = params.toString();
+
+  const endpoint =
+    `/api/campaigns/${appId}/${campaignId}/deliveries` +
+    (queryString ? `?${queryString}` : "");
+
+  return apiRequest<CampaignDeliveriesResponse>(endpoint, {
+    method: "GET",
+    token: requireToken(),
+  });
 }

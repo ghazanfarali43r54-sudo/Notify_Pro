@@ -1,6 +1,7 @@
 const asyncHandler = require("../utils/asyncHandler");
 const campaignService = require("../services/campaignService");
 const campaignDeliveryService = require("../services/campaignDeliveryService");
+const campaignAnalyticsService = require("../services/campaignAnalyticsService");
 
 // Create campaign
 const createCampaign = asyncHandler(async (req, res) => {
@@ -109,6 +110,7 @@ const cancelScheduledCampaign = asyncHandler(async (req, res) => {
 });
 
 // Send campaign immediately
+
 const sendCampaign = asyncHandler(async (req, res) => {
   const result = await campaignDeliveryService.sendCampaign(
     req.user._id,
@@ -116,11 +118,40 @@ const sendCampaign = asyncHandler(async (req, res) => {
     req.params.campaignId
   );
 
-  res.status(200).json({
+  res.status(202).json({
     success: true,
-    message: "Campaign sending process completed",
+    message: "Campaign added to delivery queue",
     campaign: result.campaign,
     results: result.results,
+  });
+});
+
+// Get campaign delivery analytics
+const getCampaignAnalytics = asyncHandler(async (req, res) => {
+  const analytics = await campaignAnalyticsService.getCampaignAnalytics(
+    req.user._id,
+    req.params.appId,
+    req.params.campaignId
+  );
+
+  res.status(200).json({
+    success: true,
+    data: analytics,
+  });
+});
+
+// Get paginated device-level delivery records
+const getCampaignDeliveries = asyncHandler(async (req, res) => {
+  const result = await campaignAnalyticsService.getCampaignDeliveries(
+    req.user._id,
+    req.params.appId,
+    req.params.campaignId,
+    req.query
+  );
+
+  res.status(200).json({
+    success: true,
+    data: result,
   });
 });
 
@@ -133,4 +164,6 @@ module.exports = {
   scheduleCampaign,
   cancelScheduledCampaign,
   sendCampaign,
+  getCampaignAnalytics,
+  getCampaignDeliveries,
 };

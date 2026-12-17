@@ -1,7 +1,9 @@
-  const App = require("../models/App");
+
+const App = require("../models/App");
 const Subscriber = require("../models/Subscriber");
 const Device = require("../models/Device");
 const Campaign = require("../models/Campaign");
+const CampaignDelivery = require("../models/CampaignDelivery");
 
 // Get dashboard overview for the logged-in customer
 const getDashboardOverview = async (userId) => {
@@ -34,13 +36,19 @@ const getDashboardOverview = async (userId) => {
         total: 0,
         draft: 0,
         scheduled: 0,
+        queued: 0,
         processing: 0,
         completed: 0,
         failed: 0,
         cancelled: 0,
+        targeted: 0,
+        pendingDeliveries: 0,
+        processingDeliveries: 0,
+        retrying: 0,
         sent: 0,
         delivered: 0,
         failedDeliveries: 0,
+        retried: 0,
         clicked: 0,
         opened: 0,
       },
@@ -61,6 +69,7 @@ const getDashboardOverview = async (userId) => {
     subscriberStats,
     deviceStats,
     campaignStats,
+    deliveryStats,
     recentCampaigns,
     createdActivity,
     completedActivity,
@@ -115,7 +124,7 @@ const getDashboardOverview = async (userId) => {
       },
     ]),
 
-    // Campaign statistics
+    // Campaign-level statistics
     Campaign.aggregate([
       {
         $match: {
@@ -135,6 +144,11 @@ const getDashboardOverview = async (userId) => {
           scheduled: {
             $sum: {
               $cond: [{ $eq: ["$status", "scheduled"] }, 1, 0],
+            },
+          },
+          queued: {
+            $sum: {
+              $cond: [{ $eq: ["$status", "queued"] }, 1, 0],
             },
           },
           processing: {
@@ -158,6 +172,10 @@ const getDashboardOverview = async (userId) => {
             },
           },
 
+          // Legacy campaign statistics are retained as fallback
+          targeted: {
+            $sum: { $ifNull: ["$statistics.targeted", 0] },
+          },
           sent: {
             $sum: { $ifNull: ["$statistics.sent", 0] },
           },
@@ -172,6 +190,52 @@ const getDashboardOverview = async (userId) => {
           },
           opened: {
             $sum: { $ifNull: ["$statistics.opened", 0] },
+          },
+        },
+      },
+    ]),
+
+    // Actual per-device delivery statistics
+    CampaignDelivery.aggregate([
+      {
+        $match: {
+          app: { $in: appIds },
+        },
+      },
+      {
+        $group: {
+          _id: null,
+          total: { $sum: 1 },
+
+          pending: {
+            $sum: {
+              $cond: [{ $eq: ["$status", "pending"] }, 1, 0],
+            },
+          },
+          processing: {
+            $sum: {
+              $cond: [{ $eq: ["$status", "processing"] }, 1, 0],
+            },
+          },
+          retrying: {
+            $sum: {
+              $cond: [{ $eq: ["$status", "retrying"] }, 1, 0],
+            },
+          },
+          sent: {
+            $sum: {
+              $cond: [{ $eq: ["$status", "sent"] }, 1, 0],
+            },
+          },
+          failed: {
+            $sum: {
+              $cond: [{ $eq: ["$status", "failed"] }, 1, 0],
+            },
+          },
+          retried: {
+            $sum: {
+              $cond: [{ $gt: ["$attempts", 1] }, 1, 0],
+            },
           },
         },
       },
@@ -239,7 +303,7 @@ const getDashboardOverview = async (userId) => {
     ]),
   ]);
 
-  // 4. Prepare empty defaults when a collection has no records
+  // 4. Prepare empty defaults
   const subscribers = subscriberStats[0] || {
     total: 0,
     active: 0,
@@ -256,10 +320,12 @@ const getDashboardOverview = async (userId) => {
     total: 0,
     draft: 0,
     scheduled: 0,
+    queued: 0,
     processing: 0,
     completed: 0,
     failed: 0,
     cancelled: 0,
+    targeted: 0,
     sent: 0,
     delivered: 0,
     failedDeliveries: 0,
@@ -267,7 +333,34 @@ const getDashboardOverview = async (userId) => {
     opened: 0,
   };
 
-  // 5. Build all 7 days, including days with zero activity
+  const deliveries = deliveryStats[0] || {
+    total: 0,
+    pending: 0,
+    processing: 0,
+    retrying: 0,
+    sent: 0,
+    failed: 0,
+    retried: 0,
+  };
+
+  // 5. Use delivery records as the source of truth when available.
+  // Fall back to legacy Campaign statistics for older campaigns
+  // that do not have CampaignDelivery records.
+  const hasDeliveryRecords = deliveries.total > 0;
+
+  const deliveryMetrics = {
+    targeted: hasDeliveryRecords ? deliveries.total : campaigns.targeted,
+    pendingDeliveries: deliveries.pending,
+    processingDeliveries: deliveries.processing,
+    retrying: deliveries.retrying,
+    sent: hasDeliveryRecords ? deliveries.sent : campaigns.sent,
+    failedDeliveries: hasDeliveryRecords
+      ? deliveries.failed
+      : campaigns.failedDeliveries,
+    retried: deliveries.retried,
+  };
+
+  // 6. Build all 7 days, including days with zero activity
   const createdMap = new Map(
     createdActivity.map((item) => [item._id, item.campaigns])
   );
@@ -291,7 +384,7 @@ const getDashboardOverview = async (userId) => {
     });
   }
 
-  // 6. Return dashboard data
+  // 7. Return dashboard data
   return {
     applications: {
       total: apps.length,
@@ -312,13 +405,15 @@ const getDashboardOverview = async (userId) => {
       total: campaigns.total,
       draft: campaigns.draft,
       scheduled: campaigns.scheduled,
+      queued: campaigns.queued,
       processing: campaigns.processing,
       completed: campaigns.completed,
       failed: campaigns.failed,
       cancelled: campaigns.cancelled,
-      sent: campaigns.sent,
+
+      ...deliveryMetrics,
+
       delivered: campaigns.delivered,
-      failedDeliveries: campaigns.failedDeliveries,
       clicked: campaigns.clicked,
       opened: campaigns.opened,
     },

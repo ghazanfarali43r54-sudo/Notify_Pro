@@ -58,6 +58,11 @@ export default function ApplicationsPage() {
     null
   );
 
+  const [pendingAction, setPendingAction] = useState<{
+    type: "suspend" | "activate" | "delete";
+    app: Application;
+  } | null>(null);
+
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
 
@@ -226,13 +231,7 @@ export default function ApplicationsPage() {
   async function handleToggleStatus(app: Application) {
     const nextStatus = app.status === "active" ? "suspended" : "active";
 
-    const confirmed = window.confirm(
-      nextStatus === "suspended"
-        ? `Suspend "${app.name}"? Its public API and campaign delivery will stop until it is activated again.`
-        : `Activate "${app.name}" again?`
-    );
-
-    if (!confirmed || statusUpdatingId || deletingId) return;
+    if (statusUpdatingId || deletingId) return;
 
     setError("");
     setSuccess("");
@@ -242,6 +241,7 @@ export default function ApplicationsPage() {
       const result = await updateApplicationStatus(app.id, nextStatus);
 
       setSuccess(result.message);
+      setPendingAction(null);
       await loadApplications();
     } catch (err) {
       setError(
@@ -255,11 +255,7 @@ export default function ApplicationsPage() {
   }
 
   async function handleDeleteApplication(app: Application) {
-    const confirmed = window.confirm(
-      `PERMANENTLY DELETE "${app.name}"?\n\nThis will permanently delete the application, all its subscribers, devices, and campaigns. This action cannot be undone.`
-    );
-
-    if (!confirmed || deletingId || statusUpdatingId) return;
+    if (deletingId || statusUpdatingId) return;
 
     setError("");
     setSuccess("");
@@ -273,6 +269,7 @@ export default function ApplicationsPage() {
       }
 
       setSuccess(result.message);
+      setPendingAction(null);
       await loadApplications();
     } catch (err) {
       setError(
@@ -283,6 +280,17 @@ export default function ApplicationsPage() {
     } finally {
       setDeletingId(null);
     }
+  }
+
+  function confirmPendingAction() {
+    if (!pendingAction) return;
+
+    if (pendingAction.type === "delete") {
+      void handleDeleteApplication(pendingAction.app);
+      return;
+    }
+
+    void handleToggleStatus(pendingAction.app);
   }
 
   async function copyApiKey() {
@@ -630,7 +638,13 @@ export default function ApplicationsPage() {
                         disabled={
                           statusUpdatingId !== null || deletingId !== null
                         }
-                        onClick={() => void handleToggleStatus(app)}
+                        onClick={() =>
+                          setPendingAction({
+                            type:
+                              app.status === "active" ? "suspend" : "activate",
+                            app,
+                          })
+                        }
                         className={`flex items-center gap-2 rounded-lg border px-3 py-2 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-50 ${
                           app.status === "active"
                             ? "border-gray-200 text-gray-700 hover:bg-gray-50"
@@ -650,7 +664,12 @@ export default function ApplicationsPage() {
                         disabled={
                           statusUpdatingId !== null || deletingId !== null
                         }
-                        onClick={() => void handleDeleteApplication(app)}
+                        onClick={() =>
+                          setPendingAction({
+                            type: "delete",
+                            app,
+                          })
+                        }
                         className="flex items-center gap-2 rounded-lg border border-red-200 px-3 py-2 text-sm font-medium text-red-700 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50"
                       >
                         <Trash2 size={15} />
@@ -712,6 +731,106 @@ export default function ApplicationsPage() {
               >
                 <RefreshCw size={15} />
                 {regenerating ? "Regenerating..." : "Confirm Regeneration"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Application Action Confirmation Modal */}
+      {pendingAction && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="action-modal-title"
+        >
+          <div className="w-full max-w-md rounded-xl bg-white p-6 shadow-xl">
+            <div className="flex items-center gap-3">
+              <div
+                className={`rounded-full p-3 ${
+                  pendingAction.type === "delete"
+                    ? "bg-red-100 text-red-700"
+                    : pendingAction.type === "suspend"
+                    ? "bg-amber-100 text-amber-700"
+                    : "bg-green-100 text-green-700"
+                }`}
+              >
+                {pendingAction.type === "delete" ? (
+                  <Trash2 size={22} />
+                ) : (
+                  <Power size={22} />
+                )}
+              </div>
+
+              <h2
+                id="action-modal-title"
+                className="text-lg font-semibold text-gray-900"
+              >
+                {pendingAction.type === "delete"
+                  ? "Delete Application?"
+                  : pendingAction.type === "suspend"
+                  ? "Suspend Application?"
+                  : "Activate Application?"}
+              </h2>
+            </div>
+
+            <p className="mt-4 text-sm leading-6 text-gray-600">
+              {pendingAction.type === "delete" ? (
+                <>
+                  You are about to permanently delete{" "}
+                  <strong>{pendingAction.app.name}</strong>.
+                  <br />
+                  <br />
+                  This will also permanently delete all associated subscribers,
+                  devices, and campaigns. This action cannot be undone.
+                </>
+              ) : pendingAction.type === "suspend" ? (
+                <>
+                  Are you sure you want to suspend{" "}
+                  <strong>{pendingAction.app.name}</strong>? Its public API and
+                  campaign delivery will stop until you activate it again.
+                </>
+              ) : (
+                <>
+                  Are you sure you want to activate{" "}
+                  <strong>{pendingAction.app.name}</strong> again? Its public
+                  application functionality will become available.
+                </>
+              )}
+            </p>
+
+            <div className="mt-6 flex justify-end gap-3">
+              <button
+                type="button"
+                disabled={statusUpdatingId !== null || deletingId !== null}
+                onClick={() => setPendingAction(null)}
+                className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50"
+              >
+                Cancel
+              </button>
+
+              <button
+                type="button"
+                disabled={statusUpdatingId !== null || deletingId !== null}
+                onClick={confirmPendingAction}
+                className={`rounded-lg px-4 py-2 text-sm font-medium text-white disabled:cursor-not-allowed disabled:opacity-50 ${
+                  pendingAction.type === "delete"
+                    ? "bg-red-600 hover:bg-red-700"
+                    : pendingAction.type === "suspend"
+                    ? "bg-amber-600 hover:bg-amber-700"
+                    : "bg-green-600 hover:bg-green-700"
+                }`}
+              >
+                {deletingId
+                  ? "Deleting..."
+                  : statusUpdatingId
+                  ? "Updating..."
+                  : pendingAction.type === "delete"
+                  ? "Permanently Delete"
+                  : pendingAction.type === "suspend"
+                  ? "Confirm Suspend"
+                  : "Confirm Activate"}
               </button>
             </div>
           </div>

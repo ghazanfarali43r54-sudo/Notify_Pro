@@ -118,8 +118,29 @@ const validateUpdateApp = (req, res, next) => {
   }
 };
 
+// Validate application status update
+const validateAppStatus = (req, res, next) => {
+  try {
+    const { status } = req.body;
+
+    if (!["active", "suspended"].includes(status)) {
+      throw new AppError(
+        "Status must be either active or suspended",
+        400
+      );
+    }
+
+    req.validatedBody = { status };
+
+    next();
+  } catch (error) {
+    next(error);
+  }
+};
+
 module.exports = {
   validateCreateApp,
   validateAppId,
   validateUpdateApp,
+  validateAppStatus,
 };

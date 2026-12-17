@@ -1,4 +1,3 @@
-
 const express = require("express");
 const router = express.Router();
 
@@ -18,6 +17,7 @@ const {
   validateCreateApp,
   validateAppId,
   validateUpdateApp,
+  validateAppStatus,
 } = require("../validators/appValidator");
 
 // All application routes require authentication
@@ -29,7 +29,7 @@ router.get("/", getMyApps);
 router.get("/:id", validateAppId, getAppById);
 router.put("/:id", validateAppId, validateUpdateApp, updateApp);
 
-router.patch("/:id/status", validateAppId, updateAppStatus);
+router.patch("/:id/status", validateAppId, validateAppStatus, updateAppStatus);
 router.delete("/:id", validateAppId, deleteApp);
 
 router.post("/:id/regenerate-api-key", validateAppId, regenerateApiKey);

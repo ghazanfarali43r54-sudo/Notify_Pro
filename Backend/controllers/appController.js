@@ -37,10 +37,7 @@ const getMyApps = asyncHandler(async (req, res) => {
 
 // Get one application
 const getAppById = asyncHandler(async (req, res) => {
-  const app = await appService.getAppById(
-    req.user._id,
-    req.params.id
-  );
+  const app = await appService.getAppById(req.user._id, req.params.id);
 
   res.status(200).json({
     success: true,
@@ -87,22 +84,21 @@ const updateAppStatus = asyncHandler(async (req, res) => {
   const app = await appService.updateAppStatus(
     req.user._id,
     req.params.id,
-    req.body.status
+    req.validatedBody.status
   );
 
   res.status(200).json({
     success: true,
-    message: `Application ${app.status === "active" ? "activated" : "suspended"} successfully`,
+    message: `Application ${
+      app.status === "active" ? "activated" : "suspended"
+    } successfully`,
     app,
   });
 });
 
 // Permanently delete application
 const deleteApp = asyncHandler(async (req, res) => {
-  const deletedApp = await appService.deleteApp(
-    req.user._id,
-    req.params.id
-  );
+  const deletedApp = await appService.deleteApp(req.user._id, req.params.id);
 
   res.status(200).json({
     success: true,
@@ -110,8 +106,6 @@ const deleteApp = asyncHandler(async (req, res) => {
     deletedApp,
   });
 });
-
-
 
 module.exports = {
   createApp,
@@ -122,4 +116,3 @@ module.exports = {
   deleteApp,
   regenerateApiKey,
 };
-

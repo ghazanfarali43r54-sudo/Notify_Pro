@@ -2,46 +2,43 @@
 const webpush = require("web-push");
 const AppError = require("../utils/AppError");
 
-// Send one Web Push notification using the owning application's VAPID keys
+
 const sendWebPushNotification = async (
   pushSubscription,
   notificationPayload,
   vapidDetails
 ) => {
   if (
-    !vapidDetails ||
-    !vapidDetails.subject ||
-    !vapidDetails.publicKey ||
-    !vapidDetails.privateKey
+    !vapidDetails?.subject ||
+    !vapidDetails?.publicKey ||
+    !vapidDetails?.privateKey
   ) {
-    throw new AppError(
-      "Application VAPID configuration is missing",
-      500
-    );
+    throw new AppError("Application VAPID configuration is missing", 500);
   }
 
   if (
-    !pushSubscription ||
-    !pushSubscription.endpoint ||
+    !pushSubscription?.endpoint ||
     !pushSubscription.keys?.p256dh ||
     !pushSubscription.keys?.auth
   ) {
-    throw new AppError("Invalid push subscription", 400);
+    return {
+      success: false,
+      expired: false,
+      retryable: false,
+      statusCode: 400,
+      message: "Invalid push subscription",
+    };
   }
 
-  if (
-    !notificationPayload ||
-    typeof notificationPayload !== "object"
-  ) {
+  if (!notificationPayload || typeof notificationPayload !== "object") {
     throw new AppError("Invalid notification payload", 400);
   }
 
-  const payload = JSON.stringify(notificationPayload);
 
   try {
     const response = await webpush.sendNotification(
       pushSubscription,
-      payload,
+      JSON.stringify(notificationPayload),
       {
         TTL: 60,
         urgency: "normal",
@@ -52,28 +49,43 @@ const sendWebPushNotification = async (
     return {
       success: true,
       expired: false,
+      retryable: false,
       statusCode: response.statusCode,
+      message: "Push provider accepted notification",
     };
   } catch (error) {
-     console.error("WEB PUSH ERROR:", {
-      statusCode: error.statusCode || null,
-      message: error.message || "Unknown push error",
-      body: error.body || null,
-    });
-    if (error.statusCode === 404 || error.statusCode === 410) {
-      return {
-        success: false,
-        expired: true,
-        statusCode: error.statusCode,
-        message: "Push subscription has expired",
-      };
-    }
+    const statusCode = error.statusCode || null;
+    const networkErrorCodes = [
+      "ECONNRESET",
+      "ECONNREFUSED",
+      "ETIMEDOUT",
+      "EHOSTUNREACH",
+      "ENETUNREACH",
+      "EAI_AGAIN",
+      "ECONNABORTED",
+    ];
 
-    
+    const expired = statusCode === 404 || statusCode === 410;
+
+    const retryable =
+      !statusCode ||
+      statusCode === 408 ||
+      statusCode === 429 ||
+      statusCode >= 500 ||
+      networkErrorCodes.includes(error.code);
+
+    console.error("WEB PUSH ERROR:", {
+      statusCode,
+      code: error.code || null,
+      message: error.message || "Unknown push error",
+
+    });
+
     return {
       success: false,
-      expired: false,
-      statusCode: error.statusCode || 500,
+      expired,
+      retryable: !expired && retryable,
+      statusCode: statusCode || 500,
       message: error.message || "Push notification failed",
     };
   }

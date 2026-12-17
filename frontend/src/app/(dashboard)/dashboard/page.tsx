@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useEffect, useState } from "react";
@@ -12,6 +13,11 @@ import {
   Plus,
   Bell,
   RefreshCw,
+  Clock,
+  RotateCcw,
+  AlertCircle,
+  Activity,
+  Target,
 } from "lucide-react";
 
 import { getDashboardOverview } from "@/services/dashboardService";
@@ -42,7 +48,7 @@ export default function DashboardPage() {
   const [error, setError] = useState("");
   const [reloadKey, setReloadKey] = useState(0);
 
-  // Load dashboard data (first load and every retry)
+  // Initial dashboard loading and manual retry
   useEffect(() => {
     let ignore = false;
 
@@ -75,6 +81,70 @@ export default function DashboardPage() {
       ignore = true;
     };
   }, [reloadKey]);
+
+  // Always poll dashboard, even when the delivery queue is empty
+  useEffect(() => {
+    let ignore = false;
+    let isFetching = false;
+
+    async function refreshDashboard() {
+      if (ignore || isFetching) return;
+
+      // Avoid unnecessary API calls in background tabs
+      if (document.visibilityState !== "visible") return;
+
+      isFetching = true;
+
+      try {
+        const response = await getDashboardOverview();
+
+        if (!ignore) {
+          setDashboard(response.data);
+          setError("");
+        }
+      } catch {
+        // Keep the last successfully loaded dashboard data
+      } finally {
+        isFetching = false;
+      }
+    }
+
+    // Refresh every 5 seconds
+    const interval = window.setInterval(() => {
+      void refreshDashboard();
+    }, 5000);
+
+    // Refresh immediately when the user returns to this tab
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === "visible") {
+        void refreshDashboard();
+      }
+    };
+
+    // Also refresh when the browser window receives focus
+    const handleWindowFocus = () => {
+      void refreshDashboard();
+    };
+
+    document.addEventListener(
+      "visibilitychange",
+      handleVisibilityChange
+    );
+
+    window.addEventListener("focus", handleWindowFocus);
+
+    return () => {
+      ignore = true;
+      window.clearInterval(interval);
+
+      document.removeEventListener(
+        "visibilitychange",
+        handleVisibilityChange
+      );
+
+      window.removeEventListener("focus", handleWindowFocus);
+    };
+  }, []);
 
   function retryLoading() {
     setError("");
@@ -123,6 +193,53 @@ export default function DashboardPage() {
   const last7DaysSent =
     dashboard?.last7Days.reduce((total, day) => total + day.sent, 0) || 0;
 
+  const deliveryMetrics = dashboard
+    ? [
+        {
+          title: "Targeted",
+          value: dashboard.campaigns.targeted,
+          icon: Target,
+          description: "Total delivery records",
+        },
+        {
+          title: "Pending",
+          value: dashboard.campaigns.pendingDeliveries,
+          icon: Clock,
+          description: "Waiting to be sent",
+        },
+        {
+          title: "Processing",
+          value: dashboard.campaigns.processingDeliveries,
+          icon: Activity,
+          description: "Currently processing",
+        },
+        {
+          title: "Retrying",
+          value: dashboard.campaigns.retrying,
+          icon: RotateCcw,
+          description: "Waiting for another attempt",
+        },
+        {
+          title: "Sent",
+          value: dashboard.campaigns.sent,
+          icon: Send,
+          description: "Accepted by push service",
+        },
+        {
+          title: "Failed",
+          value: dashboard.campaigns.failedDeliveries,
+          icon: AlertCircle,
+          description: "Unsuccessful deliveries",
+        },
+        {
+          title: "Retried",
+          value: dashboard.campaigns.retried,
+          icon: RotateCcw,
+          description: "Multiple attempts made",
+        },
+      ]
+    : [];
+
   return (
     <div className="overview-page">
       <section className="welcome-section">
@@ -161,6 +278,7 @@ export default function DashboardPage() {
 
       {!loading && !error && dashboard && (
         <>
+          {/* Main statistics */}
           <section className="stats-grid">
             {stats.map((stat) => {
               const Icon = stat.icon;
@@ -189,6 +307,117 @@ export default function DashboardPage() {
             })}
           </section>
 
+          {/* Delivery monitoring */}
+          <section
+            className="panel"
+            style={{ padding: "24px", marginTop: "20px" }}
+          >
+            <div
+              className="panel-header"
+              style={{ marginBottom: "22px" }}
+            >
+              <div>
+                <h2>Delivery Monitoring</h2>
+                <p>
+                  Live overview of your campaign delivery queue and retry activity.
+                </p>
+              </div>
+
+              <span
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: "7px",
+                  fontSize: "13px",
+                  fontWeight: 600,
+                  color: "#16a34a",
+                }}
+              >
+                <span
+                  style={{
+                    width: "8px",
+                    height: "8px",
+                    borderRadius: "50%",
+                    background: "#16a34a",
+                  }}
+                />
+                Live updates
+              </span>
+            </div>
+
+            <div
+              style={{
+                display: "grid",
+                gridTemplateColumns: "repeat(auto-fit, minmax(135px, 1fr))",
+                gap: "14px",
+              }}
+            >
+              {deliveryMetrics.map((metric) => {
+                const Icon = metric.icon;
+
+                return (
+                  <div
+                    key={metric.title}
+                    style={{
+                      padding: "16px",
+                      border: "1px solid var(--border-color, #e5e7eb)",
+                      borderRadius: "12px",
+                      minWidth: 0,
+                    }}
+                  >
+                    <div
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "space-between",
+                        gap: "8px",
+                        marginBottom: "14px",
+                      }}
+                    >
+                      <span
+                        style={{
+                          fontSize: "13px",
+                          fontWeight: 500,
+                          opacity: 0.75,
+                        }}
+                      >
+                        {metric.title}
+                      </span>
+
+                      <Icon size={18} />
+                    </div>
+
+                    <h3
+                      style={{
+                        fontSize: "25px",
+                        fontWeight: 700,
+                        marginBottom: "5px",
+                      }}
+                    >
+                      {formatNumber(metric.value)}
+                    </h3>
+
+                    <p style={{ fontSize: "11px", opacity: 0.65 }}>
+                      {metric.description}
+                    </p>
+                  </div>
+                );
+              })}
+            </div>
+
+            <p
+              style={{
+                fontSize: "12px",
+                opacity: 0.7,
+                marginTop: "18px",
+              }}
+            >
+              Sent means accepted by the push service. It does not confirm
+              that the notification was displayed on the user&apos;s device.
+            </p>
+          </section>
+
+          {/* Campaign performance and quick actions */}
           <section className="dashboard-grid">
             <div className="panel performance-panel">
               <div className="panel-header">
@@ -299,6 +528,7 @@ export default function DashboardPage() {
             </div>
           </section>
 
+          {/* Recent campaigns */}
           <section className="panel campaigns-panel">
             <div className="panel-header">
               <div>
@@ -373,6 +603,7 @@ export default function DashboardPage() {
             </div>
           </section>
 
+          {/* Workspace summary */}
           <section
             className="panel"
             style={{ padding: "20px", marginTop: "20px" }}
@@ -384,6 +615,8 @@ export default function DashboardPage() {
               Active subscribers: {formatNumber(dashboard.subscribers.active)}
               {" · "}
               Scheduled campaigns: {formatNumber(dashboard.campaigns.scheduled)}
+              {" · "}
+              Queued campaigns: {formatNumber(dashboard.campaigns.queued)}
               {" · "}
               Failed campaigns: {formatNumber(dashboard.campaigns.failed)}
             </p>

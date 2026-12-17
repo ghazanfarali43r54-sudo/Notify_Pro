@@ -1,6 +1,8 @@
+
 const Campaign = require("../models/Campaign");
 const App = require("../models/App");
 const { sendCampaign } = require("./campaignDeliveryService");
+const { processRetryQueue } = require("./campaignRetryService");
 
 let schedulerInterval = null;
 let isRunning = false;
@@ -11,10 +13,8 @@ const processDueCampaigns = async () => {
   isRunning = true;
 
   try {
-
     const now = new Date();
 
-    // Get IDs of active applications
     const activeApps = await App.find({
       status: "active",
     })
@@ -23,7 +23,6 @@ const processDueCampaigns = async () => {
 
     const activeAppIds = activeApps.map((app) => app._id);
 
-    // Find due campaigns only for active applications
     const dueCampaigns = await Campaign.find({
       app: { $in: activeAppIds },
       status: "scheduled",
@@ -34,25 +33,24 @@ const processDueCampaigns = async () => {
       .limit(50)
       .lean();
 
-    if (dueCampaigns.length > 0) {
-      console.log(`Scheduler: ${dueCampaigns.length} due campaign(s) found.`);
-    }
-
     for (const campaign of dueCampaigns) {
       try {
-        // console.log("Scheduler: Sending campaign:", campaign._id);
-
-        await sendCampaign(campaign.createdBy, campaign.app, campaign._id);
-
-        // console.log("Scheduler: Campaign completed:", campaign._id);
+        await sendCampaign(
+          campaign.createdBy,
+          campaign.app,
+          campaign._id
+        );
       } catch (error) {
         console.error(
-          "Scheduler: Campaign processing error:",
+          "Scheduler campaign error:",
           campaign._id,
           error.message
         );
       }
     }
+
+    // Process pending and retrying device deliveries.
+    await processRetryQueue();
   } catch (error) {
     console.error("Campaign scheduler error:", error.message);
   } finally {
@@ -63,12 +61,13 @@ const processDueCampaigns = async () => {
 const startCampaignScheduler = () => {
   if (schedulerInterval) return;
 
-  // console.log("Campaign scheduler started. Checking every 15 seconds.");
+  console.log("Campaign scheduler and retry worker started.");
 
-  // Process already-due campaigns on startup.
   processDueCampaigns();
 
-  schedulerInterval = setInterval(processDueCampaigns, 15000);
+  schedulerInterval = setInterval(processDueCampaigns, 5000);
 };
 
-module.exports = { startCampaignScheduler };
+module.exports = {
+  startCampaignScheduler,
+};
