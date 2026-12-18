@@ -1,21 +1,32 @@
-
 const express = require("express");
 const router = express.Router();
 
 const apiKeyAuth = require("../middleware/apiKeyMiddleware");
+const trackApiUsage = require("../middleware/apiUsageMiddleware");
+const monthlyQuotaMiddleware = require("../middleware/monthlyQuotaMiddleware");
+const {
+  appRateLimiter,
+} = require("../middleware/publicApiRateLimit");
 
-// This route requires a valid application API key
-router.get("/test", apiKeyAuth, (req, res) => {
-  res.status(200).json({
-    success: true,
-    message: "API key authentication successful",
-    application: {
-      id: req.notifyApp._id,
-      appId: req.notifyApp.appId,
-      name: req.notifyApp.name,
-      status: req.notifyApp.status,
-    },
-  });
-});
+router.get(
+  "/test",
+  apiKeyAuth,
+  trackApiUsage("private_api"),
+  appRateLimiter,
+  monthlyQuotaMiddleware,
+  (req, res) => {
+    res.status(200).json({
+      success: true,
+      message: "API key authentication successful",
+      application: {
+        id: req.notifyApp._id,
+        appId: req.notifyApp.appId,
+        name: req.notifyApp.name,
+        status: req.notifyApp.status,
+      },
+      quota: req.apiQuota,
+    });
+  }
+);
 
 module.exports = router;

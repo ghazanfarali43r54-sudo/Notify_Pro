@@ -137,10 +137,63 @@ const validateAppStatus = (req, res, next) => {
     next(error);
   }
 };
+const validateAppLimits = (req, res, next) => {
+  try {
+    const {
+      monthlyQuota,
+      requestsPerMinute,
+    } = req.body;
+
+    const updates = {};
+
+    if (monthlyQuota !== undefined) {
+      if (
+        !Number.isInteger(monthlyQuota) ||
+        monthlyQuota < 1 ||
+        monthlyQuota > 10000000
+      ) {
+        throw new AppError(
+          "Monthly quota must be an integer between 1 and 10000000",
+          400
+        );
+      }
+
+      updates.monthlyQuota = monthlyQuota;
+    }
+
+    if (requestsPerMinute !== undefined) {
+      if (
+        !Number.isInteger(requestsPerMinute) ||
+        requestsPerMinute < 1 ||
+        requestsPerMinute > 100000
+      ) {
+        throw new AppError(
+          "Requests per minute must be an integer between 1 and 100000",
+          400
+        );
+      }
+
+      updates.requestsPerMinute = requestsPerMinute;
+    }
+
+    if (Object.keys(updates).length === 0) {
+      throw new AppError(
+        "Please provide at least one valid API limit",
+        400
+      );
+    }
+
+    req.validatedBody = updates;
+    next();
+  } catch (error) {
+    next(error);
+  }
+};
 
 module.exports = {
   validateCreateApp,
   validateAppId,
   validateUpdateApp,
   validateAppStatus,
+  validateAppLimits,
 };

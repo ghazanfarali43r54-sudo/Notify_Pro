@@ -1,40 +1,34 @@
 const { rateLimit } = require("express-rate-limit");
 
-const subscriberRegisterLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  limit: 20,
-  standardHeaders: "draft-8",
-  legacyHeaders: false,
-  message: {
-    success: false,
-    message: "Too many subscriber registration attempts. Please try again after 15 minutes.",
-  },
-});
+const appRateLimiter = rateLimit({
+  windowMs: 60 * 1000,
 
-const subscriberUnsubscribeLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  limit: 20,
-  standardHeaders: "draft-8",
-  legacyHeaders: false,
-  message: {
-    success: false,
-    message: "Too many unsubscribe attempts. Please try again after 15 minutes.",
+  limit: (req) => {
+    return req.notifyApp?.requestsPerMinute || 60;
   },
-});
 
-const deviceRegisterLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  limit: 20,
+  keyGenerator: (req) => {
+    return req.notifyApp._id.toString();
+  },
+
   standardHeaders: "draft-8",
   legacyHeaders: false,
-  message: {
-    success: false,
-    message: "Too many device registration attempts. Please try again after 15 minutes.",
+
+  handler: (req, res) => {
+    const limit = req.notifyApp?.requestsPerMinute || 60;
+
+    res.status(429).json({
+      success: false,
+      code: "RATE_LIMIT_EXCEEDED",
+      message: "Too many API requests. Please try again later.",
+      rateLimit: {
+        limit,
+        window: "1 minute",
+      },
+    });
   },
 });
 
 module.exports = {
-  subscriberRegisterLimiter,
-  subscriberUnsubscribeLimiter,
-  deviceRegisterLimiter,
+  appRateLimiter,
 };

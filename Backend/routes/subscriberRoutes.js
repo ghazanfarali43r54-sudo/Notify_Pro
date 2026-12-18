@@ -16,9 +16,12 @@ const {
 } = require("../middleware/publicAppMiddleware");
 
 const {
-  subscriberRegisterLimiter,
-  subscriberUnsubscribeLimiter,
+  appRateLimiter,
 } = require("../middleware/publicApiRateLimit");
+
+const monthlyQuotaMiddleware = require(
+  "../middleware/monthlyQuotaMiddleware"
+);
 
 const {
   validateRegisterSubscriber,
@@ -28,19 +31,26 @@ const {
   validateUnsubscribeSubscriber,
 } = require("../validators/subscriberValidator");
 
-// Public website routes
+const trackApiUsage = require("../middleware/apiUsageMiddleware");
+
+// Public subscriber registration
 router.post(
   "/register",
-  subscriberRegisterLimiter,
   publicAppAuth,
+  trackApiUsage("public_sdk"),
+  appRateLimiter,
+  monthlyQuotaMiddleware,
   validateRegisterSubscriber,
   registerSubscriber
 );
 
+// Public subscriber unsubscribe
 router.post(
   "/unsubscribe",
-  subscriberUnsubscribeLimiter,
   publicAppAuth,
+  trackApiUsage("public_sdk"),
+  appRateLimiter,
+  monthlyQuotaMiddleware,
   validateUnsubscribeSubscriber,
   unsubscribeSubscriber
 );

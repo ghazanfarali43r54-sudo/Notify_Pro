@@ -11,6 +11,7 @@ const {
   updateAppStatus,
   deleteApp,
   regenerateApiKey,
+  updateAppLimits,
 } = require("../controllers/appController");
 
 const {
@@ -18,7 +19,9 @@ const {
   validateAppId,
   validateUpdateApp,
   validateAppStatus,
+  validateAppLimits,
 } = require("../validators/appValidator");
+const { getAppUsage } = require("../controllers/apiUsageController");
 
 // All application routes require authentication
 router.use(protect);
@@ -30,8 +33,10 @@ router.get("/:id", validateAppId, getAppById);
 router.put("/:id", validateAppId, validateUpdateApp, updateApp);
 
 router.patch("/:id/status", validateAppId, validateAppStatus, updateAppStatus);
+router.patch("/:id/limits", validateAppId, validateAppLimits, updateAppLimits);
 router.delete("/:id", validateAppId, deleteApp);
 
 router.post("/:id/regenerate-api-key", validateAppId, regenerateApiKey);
+router.get("/:id/usage", validateAppId, getAppUsage);
 
 module.exports = router;

@@ -66,7 +66,27 @@ const appSchema = new mongoose.Schema(
       default: "",
       select: false,
     },
+    // API usage limits
+    monthlyQuota: {
+      type: Number,
+      default: 10000,
+      min: 1,
+      max: 10000000,
+    },
 
+    requestsPerMinute: {
+      type: Number,
+      default: 60,
+      min: 1,
+      max: 100000,
+    },
+
+    quotaWarningThreshold: {
+      type: Number,
+      default: 80,
+      min: 1,
+      max: 100,
+    },
     // Application status
     status: {
       type: String,

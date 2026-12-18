@@ -1,4 +1,3 @@
-
 const crypto = require("crypto");
 const webpush = require("web-push");
 
@@ -9,6 +8,7 @@ const Campaign = require("../models/Campaign");
 
 const AppError = require("../utils/AppError");
 const { encrypt } = require("../utils/encryption");
+const MonthlyApiUsage = require("../models/MonthlyApiUsage");
 
 // Generate a secure API key
 const generateApiKey = () => {
@@ -25,8 +25,7 @@ const createApp = async (userId, data) => {
   const apiKey = generateApiKey();
   const apiKeyHash = hashApiKey(apiKey);
 
-  const supportsWebPush =
-    !data.platforms || data.platforms.includes("web");
+  const supportsWebPush = !data.platforms || data.platforms.includes("web");
 
   let vapidPublicKey = "";
   let vapidPrivateKeyEncrypted = "";
@@ -112,6 +111,27 @@ const updateAppStatus = async (userId, appId, status) => {
 
   return app;
 };
+const updateAppLimits = async (userId, appId, updates) => {
+  const app = await App.findOneAndUpdate(
+    {
+      _id: appId,
+      userId,
+    },
+    {
+      $set: updates,
+    },
+    {
+      returnDocument: "after",
+      runValidators: true,
+    }
+  ).select("-apiKeyHash -vapidPrivateKeyEncrypted");
+
+  if (!app) {
+    throw new AppError("Application not found", 404);
+  }
+
+  return app;
+};
 
 // Permanently delete application and related records
 const deleteApp = async (userId, appId) => {
@@ -151,6 +171,7 @@ const deleteApp = async (userId, appId) => {
   await Device.deleteMany({ app: app._id });
   await Subscriber.deleteMany({ app: app._id });
   await Campaign.deleteMany({ app: app._id });
+  await MonthlyApiUsage.deleteMany({ app: app._id });
 
   const deletedApp = await App.deleteOne({
     _id: app._id,
@@ -204,4 +225,5 @@ module.exports = {
   updateAppStatus,
   deleteApp,
   regenerateApiKey,
+  updateAppLimits,
 };

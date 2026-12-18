@@ -1,6 +1,12 @@
-
 const express = require("express");
 const router = express.Router();
+
+const trackApiUsage = require("../middleware/apiUsageMiddleware");
+const monthlyQuotaMiddleware = require("../middleware/monthlyQuotaMiddleware");
+
+const {
+  appRateLimiter,
+} = require("../middleware/publicApiRateLimit");
 
 const {
   getPushConfig,
@@ -15,26 +21,27 @@ const {
 } = require("../middleware/publicAppMiddleware");
 
 const {
-  deviceRegisterLimiter,
-} = require("../middleware/publicApiRateLimit");
-
-const {
   validateRegisterDevice,
   validateDeviceAppId,
 } = require("../validators/deviceValidator");
 
-// Get public Web Push configuration
+// Public Web Push configuration
 router.get(
   "/config",
   publicAppAuth,
+  trackApiUsage("public_sdk"),
+  appRateLimiter,
+  monthlyQuotaMiddleware,
   getPushConfig
 );
 
-// Public website device registration
+// Public device registration
 router.post(
   "/register",
-  deviceRegisterLimiter,
   publicAppAuth,
+  trackApiUsage("public_sdk"),
+  appRateLimiter,
+  monthlyQuotaMiddleware,
   validateRegisterDevice,
   registerDevice
 );

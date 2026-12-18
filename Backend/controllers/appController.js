@@ -106,6 +106,25 @@ const deleteApp = asyncHandler(async (req, res) => {
     deletedApp,
   });
 });
+const updateAppLimits = asyncHandler(async (req, res) => {
+  const app = await appService.updateAppLimits(
+    req.user._id,
+    req.params.id,
+    req.validatedBody
+  );
+
+  res.status(200).json({
+    success: true,
+    message: "Application API limits updated successfully",
+    app: {
+      id: app._id,
+      name: app.name,
+      monthlyQuota: app.monthlyQuota,
+      requestsPerMinute: app.requestsPerMinute,
+      quotaWarningThreshold: app.quotaWarningThreshold,
+    },
+  });
+});
 
 module.exports = {
   createApp,
@@ -115,4 +134,5 @@ module.exports = {
   updateAppStatus,
   deleteApp,
   regenerateApiKey,
+  updateAppLimits,
 };
