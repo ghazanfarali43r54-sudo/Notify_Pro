@@ -7,6 +7,7 @@ import type {
   RegenerateApiKeyResponse,
   ApplicationStatusResponse,
   DeleteApplicationResponse,
+  ApiUsageResponse,
 } from "@/types/app";
 
 function requireToken(): string {
@@ -83,24 +84,65 @@ export async function updateApplicationStatus(
   id: string,
   status: "active" | "suspended"
 ) {
-  return apiRequest<ApplicationStatusResponse>(
-    `/api/apps/${id}/status`,
+  return apiRequest<ApplicationStatusResponse>(`/api/apps/${id}/status`, {
+    method: "PATCH",
+    token: requireToken(),
+    body: JSON.stringify({ status }),
+  });
+}
+
+export async function deleteApplication(id: string) {
+  return apiRequest<DeleteApplicationResponse>(`/api/apps/${id}`, {
+    method: "DELETE",
+    token: requireToken(),
+  });
+}
+
+export async function getApplicationUsage(
+  id: string,
+  options?: {
+    from?: string;
+    to?: string;
+    page?: number;
+    limit?: number;
+  }
+): Promise<ApiUsageResponse> {
+  const params = new URLSearchParams();
+
+  if (options?.from) params.set("from", options.from);
+  if (options?.to) params.set("to", options.to);
+
+  params.set("page", String(options?.page || 1));
+  params.set("limit", String(options?.limit || 10));
+
+  return apiRequest<ApiUsageResponse>(
+    `/api/apps/${id}/usage?${params.toString()}`,
     {
-      method: "PATCH",
+      method: "GET",
       token: requireToken(),
-      body: JSON.stringify({ status }),
     }
   );
 }
-
-export async function deleteApplication(
-  id: string
+export async function updateApplicationLimits(
+  id: string,
+  data: {
+    monthlyQuota: number;
+    requestsPerMinute: number;
+  }
 ) {
-  return apiRequest<DeleteApplicationResponse>(
-    `/api/apps/${id}`,
-    {
-      method: "DELETE",
-      token: requireToken(),
-    }
-  );
+  return apiRequest<{
+    success: boolean;
+    message: string;
+    app: {
+      id: string;
+      name: string;
+      monthlyQuota: number;
+      requestsPerMinute: number;
+      quotaWarningThreshold: number;
+    };
+  }>(`/api/apps/${id}/limits`, {
+    method: "PATCH",
+    token: requireToken(),
+    body: JSON.stringify(data),
+  });
 }

@@ -22,6 +22,7 @@ export async function apiRequest<T>(
 
   const response = await fetch(`${API_URL}${endpoint}`, {
     ...requestOptions,
+    cache: "no-store",
     signal: requestOptions.signal ?? AbortSignal.timeout(15_000),
     headers: {
       "Content-Type": "application/json",

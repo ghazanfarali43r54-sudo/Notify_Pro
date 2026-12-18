@@ -10,6 +10,9 @@ export interface Application {
   status: ApplicationStatus;
   createdAt: string;
   apiKey?: string;
+  monthlyQuota?: number;
+  requestsPerMinute?: number;
+  quotaWarningThreshold?: number;
 }
 
 export interface ApplicationsResponse {
@@ -45,5 +48,63 @@ export interface DeleteApplicationResponse {
   deletedApp: {
     id: string;
     name: string;
+  };
+}
+
+export interface ApiUsageSummary {
+  totalRequests: number;
+  successfulRequests: number;
+  failedRequests: number;
+  averageResponseTime: number;
+}
+
+export interface ApiUsageDailyStat {
+  _id: string;
+  totalRequests: number;
+  successfulRequests: number;
+  failedRequests: number;
+}
+
+export interface ApiUsageRequest {
+  _id: string;
+  source: "private_api" | "public_sdk";
+  method: string;
+  endpoint: string;
+  statusCode: number;
+  responseTimeMs: number;
+  createdAt: string;
+}
+
+export interface ApplicationQuota {
+  period: string;
+  limit: number;
+  used: number;
+  remaining: number;
+  percentage: number;
+  warningThreshold: number;
+  requestsPerMinute: number;
+  resetAt: string;
+}
+export interface ApiUsageResponse {
+  success: boolean;
+  data: {
+    application: {
+      id: string;
+      name: string;
+      quota: ApplicationQuota;
+    };
+    range: {
+      from: string;
+      to: string;
+    };
+    summary: ApiUsageSummary;
+    dailyStats: ApiUsageDailyStat[];
+    requests: ApiUsageRequest[];
+    pagination: {
+      page: number;
+      limit: number;
+      total: number;
+      totalPages: number;
+    };
   };
 }
