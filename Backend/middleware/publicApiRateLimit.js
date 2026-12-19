@@ -4,7 +4,10 @@ const appRateLimiter = rateLimit({
   windowMs: 60 * 1000,
 
   limit: (req) => {
-    return req.notifyApp?.requestsPerMinute || 60;
+    const appLimit = req.notifyApp?.requestsPerMinute || 60;
+    const planLimit = req.subscriptionPlan?.requestsPerMinute || 60;
+
+    return Math.min(appLimit, planLimit);
   },
 
   keyGenerator: (req) => {
@@ -15,7 +18,9 @@ const appRateLimiter = rateLimit({
   legacyHeaders: false,
 
   handler: (req, res) => {
-    const limit = req.notifyApp?.requestsPerMinute || 60;
+    const appLimit = req.notifyApp?.requestsPerMinute || 60;
+    const planLimit = req.subscriptionPlan?.requestsPerMinute || 60;
+    const limit = Math.min(appLimit, planLimit);
 
     res.status(429).json({
       success: false,
@@ -24,6 +29,7 @@ const appRateLimiter = rateLimit({
       rateLimit: {
         limit,
         window: "1 minute",
+        plan: req.subscriptionPlan?.key || "free",
       },
     });
   },

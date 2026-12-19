@@ -40,6 +40,36 @@ const userSchema = new mongoose.Schema(
       enum: ["active", "suspended"],
       default: "active",
     },
+
+    subscription: {
+      plan: {
+        type: String,
+        enum: ["free", "starter", "pro"],
+        default: "free",
+      },
+
+      status: {
+        type: String,
+        enum: [
+          "pending",
+          "active",
+          "past_due",
+          "cancelled",
+          "expired",
+        ],
+        default: "active",
+      },
+
+      startedAt: {
+        type: Date,
+        default: Date.now,
+      },
+
+      renewalDate: {
+        type: Date,
+        default: null,
+      },
+    },
   },
   {
     timestamps: true,

@@ -5,7 +5,7 @@ const getCurrentPeriod = () => {
 
   return `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(
     2,
-    "0"
+    "0",
   )}`;
 };
 
@@ -44,7 +44,7 @@ const monthlyQuotaMiddleware = async (req, res, next) => {
         },
         {
           upsert: true,
-        }
+        },
       );
     } catch (error) {
       // Another simultaneous request may have created this record.
@@ -68,7 +68,7 @@ const monthlyQuotaMiddleware = async (req, res, next) => {
       },
       {
         new: true,
-      }
+      },
     );
 
     const resetAt = getNextMonthReset();
@@ -88,7 +88,7 @@ const monthlyQuotaMiddleware = async (req, res, next) => {
       res.set("X-Notify-Quota-Remaining", "0");
       res.set(
         "X-Notify-Quota-Percentage",
-        String(Math.round((actualUsed / monthlyQuota) * 100))
+        String(Math.round((actualUsed / monthlyQuota) * 100)),
       );
 
       return res.status(429).json({

@@ -1,4 +1,3 @@
-
 "use client";
 
 import Link from "next/link";
@@ -13,34 +12,16 @@ import {
   Bell,
   HelpCircle,
   ChevronLeft,
+  CreditCard,
 } from "lucide-react";
 
 const mainNavigation = [
-  {
-    name: "Dashboard",
-    href: "/dashboard",
-    icon: LayoutDashboard,
-  },
-  {
-    name: "Applications",
-    href: "/applications",
-    icon: AppWindow,
-  },
-  {
-    name: "Subscribers",
-    href: "/subscribers",
-    icon: Users,
-  },
-  {
-    name: "Devices",
-    href: "/devices",
-    icon: Smartphone,
-  },
-  {
-    name: "Campaigns",
-    href: "/campaigns",
-    icon: Send,
-  },
+  { name: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
+  { name: "Applications", href: "/applications", icon: AppWindow },
+  { name: "Subscribers", href: "/subscribers", icon: Users },
+  { name: "Devices", href: "/devices", icon: Smartphone },
+  { name: "Campaigns", href: "/campaigns", icon: Send },
+  { name: "Subscription", href: "/subscription", icon: CreditCard },
 ];
 
 export default function Sidebar() {
@@ -65,15 +46,16 @@ export default function Sidebar() {
         <nav className="sidebar-nav">
           {mainNavigation.map((item) => {
             const Icon = item.icon;
-            const active = pathname === item.href;
+            const active =
+              pathname === item.href ||
+              (item.href !== "/dashboard" &&
+                pathname.startsWith(`${item.href}/`));
 
             return (
               <Link
                 key={item.name}
                 href={item.href}
-                className={`sidebar-link ${
-                  active ? "active" : ""
-                }`}
+                className={`sidebar-link ${active ? "active" : ""}`}
               >
                 <Icon size={19} />
                 <span>{item.name}</span>
@@ -87,12 +69,22 @@ export default function Sidebar() {
         <p className="sidebar-label">PREFERENCES</p>
 
         <nav className="sidebar-nav">
-          <Link href="/settings" className="sidebar-link">
+          <Link
+            href="/settings"
+            className={`sidebar-link ${
+              pathname === "/settings" ? "active" : ""
+            }`}
+          >
             <Settings size={19} />
             <span>Settings</span>
           </Link>
 
-          <Link href="/help" className="sidebar-link">
+          <Link
+            href="/help"
+            className={`sidebar-link ${
+              pathname === "/help" ? "active" : ""
+            }`}
+          >
             <HelpCircle size={19} />
             <span>Help & Support</span>
           </Link>
@@ -105,14 +97,15 @@ export default function Sidebar() {
             <Bell size={20} />
           </div>
 
-          <h3>Upgrade your plan</h3>
+          <h3>Explore plans</h3>
           <p>
-            Unlock more features and grow your audience.
+            Compare subscription limits and find the right plan for
+            your applications.
           </p>
 
-          <button type="button">
-            Explore plans
-          </button>
+          <Link href="/subscription" className="sub-sidebar-upgrade-link">
+            View subscription
+          </Link>
         </div>
 
         <div className="sidebar-footer">

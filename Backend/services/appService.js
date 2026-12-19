@@ -9,6 +9,8 @@ const Campaign = require("../models/Campaign");
 const AppError = require("../utils/AppError");
 const { encrypt } = require("../utils/encryption");
 const MonthlyApiUsage = require("../models/MonthlyApiUsage");
+const User = require("../models/User");
+const { getPlan } = require("../config/subscriptionPlans");
 
 // Generate a secure API key
 const generateApiKey = () => {
@@ -22,10 +24,32 @@ const hashApiKey = (apiKey) => {
 
 // Create application
 const createApp = async (userId, data) => {
+  const user = await User.findById(userId).select(
+    "status subscription"
+  );
+
+  if (!user || user.status !== "active") {
+    throw new AppError("Your account is unavailable", 403);
+  }
+
+  const plan = getPlan(user.subscription?.plan || "free");
+
+  const existingApps = await App.countDocuments({
+    userId,
+  });
+
+  if (existingApps >= plan.maxApplications) {
+    throw new AppError(
+      `Your ${plan.name} plan allows a maximum of ${plan.maxApplications} applications. Upgrade your plan to create more.`,
+      403
+    );
+  }
+
   const apiKey = generateApiKey();
   const apiKeyHash = hashApiKey(apiKey);
 
-  const supportsWebPush = !data.platforms || data.platforms.includes("web");
+  const supportsWebPush =
+    !data.platforms || data.platforms.includes("web");
 
   let vapidPublicKey = "";
   let vapidPrivateKeyEncrypted = "";
@@ -80,7 +104,7 @@ const updateApp = async (userId, appId, updates) => {
     {
       returnDocument: "after",
       runValidators: true,
-    }
+    },
   ).select("-apiKeyHash -vapidPrivateKeyEncrypted");
 
   if (!app) {
@@ -102,7 +126,7 @@ const updateAppStatus = async (userId, appId, status) => {
     {
       returnDocument: "after",
       runValidators: true,
-    }
+    },
   ).select("-apiKeyHash -vapidPrivateKeyEncrypted");
 
   if (!app) {
@@ -123,7 +147,7 @@ const updateAppLimits = async (userId, appId, updates) => {
     {
       returnDocument: "after",
       runValidators: true,
-    }
+    },
   ).select("-apiKeyHash -vapidPrivateKeyEncrypted");
 
   if (!app) {
@@ -147,7 +171,7 @@ const deleteApp = async (userId, appId) => {
     },
     {
       returnDocument: "after",
-    }
+    },
   );
 
   if (!app) {
@@ -163,7 +187,7 @@ const deleteApp = async (userId, appId) => {
   if (processingCampaign) {
     throw new AppError(
       "This application has a campaign currently processing. It has been suspended. Wait for the campaign to finish, then try deleting again.",
-      409
+      409,
     );
   }
 
@@ -181,7 +205,7 @@ const deleteApp = async (userId, appId) => {
   if (deletedApp.deletedCount !== 1) {
     throw new AppError(
       "Application cleanup completed, but the application could not be deleted. Please refresh and check the application list.",
-      500
+      500,
     );
   }
 
@@ -207,7 +231,7 @@ const regenerateApiKey = async (userId, appId) => {
     {
       returnDocument: "after",
       runValidators: true,
-    }
+    },
   ).select("-apiKeyHash -vapidPrivateKeyEncrypted");
 
   if (!app) {

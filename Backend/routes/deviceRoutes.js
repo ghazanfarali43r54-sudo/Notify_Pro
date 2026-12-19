@@ -1,12 +1,13 @@
 const express = require("express");
 const router = express.Router();
+const subscriptionContextMiddleware = require("../middleware/subscriptionContextMiddleware");
+
+const accountMonthlyQuotaMiddleware = require("../middleware/accountMonthlyQuotaMiddleware");
 
 const trackApiUsage = require("../middleware/apiUsageMiddleware");
 const monthlyQuotaMiddleware = require("../middleware/monthlyQuotaMiddleware");
 
-const {
-  appRateLimiter,
-} = require("../middleware/publicApiRateLimit");
+const { appRateLimiter } = require("../middleware/publicApiRateLimit");
 
 const {
   getPushConfig,
@@ -16,9 +17,7 @@ const {
 
 const { protect } = require("../middleware/authMiddleware");
 
-const {
-  publicAppAuth,
-} = require("../middleware/publicAppMiddleware");
+const { publicAppAuth } = require("../middleware/publicAppMiddleware");
 
 const {
   validateRegisterDevice,
@@ -30,8 +29,10 @@ router.get(
   "/config",
   publicAppAuth,
   trackApiUsage("public_sdk"),
+  subscriptionContextMiddleware,
   appRateLimiter,
   monthlyQuotaMiddleware,
+  accountMonthlyQuotaMiddleware,
   getPushConfig
 );
 
@@ -40,18 +41,15 @@ router.post(
   "/register",
   publicAppAuth,
   trackApiUsage("public_sdk"),
+  subscriptionContextMiddleware,
   appRateLimiter,
   monthlyQuotaMiddleware,
+  accountMonthlyQuotaMiddleware,
   validateRegisterDevice,
   registerDevice
 );
 
 // Authenticated customer device listing
-router.get(
-  "/:appId",
-  protect,
-  validateDeviceAppId,
-  getAppDevices
-);
+router.get("/:appId", protect, validateDeviceAppId, getAppDevices);
 
 module.exports = router;

@@ -9,10 +9,16 @@ const deviceRoutes = require("./routes/deviceRoutes");
 const errorMiddleware = require("./middleware/errorMiddleware");
 const campaignRoutes = require("./routes/campaignRoutes");
 const dashboardRoutes = require("./routes/dashboardRoutes");
-const { startCampaignScheduler } = require("./services/campaignSchedulerService");
+const {
+  startCampaignScheduler,
+} = require("./services/campaignSchedulerService");
+const {
+  startSubscriptionScheduler,
+} = require("./services/subscriptionSchedulerService");
 const cors = require("cors");
 const corsOptions = require("./config/corsOptions");
 const helmet = require("helmet");
+const subscriptionRoutes = require("./routes/subscriptionRoutes");
 
 const app = express();
 
@@ -25,8 +31,9 @@ app.use("/api/apps", appRoutes);
 app.use("/api/private", privateApiRoutes);
 app.use("/api/subscribers", subscriberRoutes);
 app.use("/api/devices", deviceRoutes);
-app.use("/api/campaigns", campaignRoutes); 
-app.use("/api/dashboard", dashboardRoutes); 
+app.use("/api/campaigns", campaignRoutes);
+app.use("/api/dashboard", dashboardRoutes);
+app.use("/api/subscription", subscriptionRoutes);
 
 // Global middleware for error handling
 app.use(errorMiddleware);
@@ -44,6 +51,7 @@ const startServer = async () => {
   try {
     await connectDB();
     startCampaignScheduler();
+    startSubscriptionScheduler();
 
     const PORT = process.env.PORT || 5001;
 
