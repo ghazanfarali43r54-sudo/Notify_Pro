@@ -2,6 +2,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import {
   Search,
   Bell,
@@ -18,8 +19,16 @@ export default function DashboardHeader() {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
 
+  const router = useRouter();
+
   useEffect(() => {
-    setUser(getStoredUser());
+    const storedUser = getStoredUser();
+
+    const timer = window.setTimeout(() => {
+      setUser(storedUser);
+    }, 0);
+
+    return () => window.clearTimeout(timer);
   }, []);
 
   const getInitials = (name?: string) => {
@@ -32,6 +41,12 @@ export default function DashboardHeader() {
       .map((part) => part.charAt(0).toUpperCase())
       .join("");
   };
+
+const handleLogout = () => {
+  setIsDropdownOpen(false);
+  logoutUser();
+  router.replace("/login");
+};
 
   return (
     <header className="dashboard-header">
@@ -53,10 +68,7 @@ export default function DashboardHeader() {
       <div className="header-right">
         <div className="header-search">
           <Search size={18} />
-          <input
-            type="text"
-            placeholder="Search anything..."
-          />
+          <input type="text" placeholder="Search anything..." />
           <kbd>⌘ K</kbd>
         </div>
 
@@ -176,7 +188,7 @@ export default function DashboardHeader() {
               <button
                 type="button"
                 role="menuitem"
-                onClick={logoutUser}
+                onClick={handleLogout}
                 style={{
                   display: "flex",
                   alignItems: "center",

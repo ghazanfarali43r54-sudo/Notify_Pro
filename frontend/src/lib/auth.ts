@@ -82,7 +82,7 @@ export async function getCurrentUser(token: string) {
 }
 
 // Logout
+// Logout
 export function logoutUser() {
   clearSession();
-  window.location.href = "/login";
 }

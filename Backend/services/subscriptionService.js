@@ -129,22 +129,12 @@ const ensureCurrentSubscription = async (userId) => {
   return { user, subscription: current };
 };
 
+
 const getSubscription = async (userId) => {
-  const user = await User.findById(userId).select(
-    "name email subscription createdAt",
-  );
+  const { user, subscription: currentRecord } =
+    await ensureCurrentSubscription(userId);
 
-  if (!user) {
-    throw createError("User not found", 404);
-  }
-
-  const currentRecord = await Subscription.findOne({
-    userId,
-    isCurrent: true,
-  }).lean();
-
-  const planKey = user.subscription?.plan || "free";
-  const plan = getPlan(planKey);
+  const plan = getPlan(currentRecord.plan);
   const period = getCurrentPeriod();
 
   const [usage, applicationCount] = await Promise.all([
@@ -158,18 +148,23 @@ const getSubscription = async (userId) => {
 
   const used = usage?.used || 0;
   const remaining = Math.max(0, plan.monthlyRequests - used);
-  const percentage = Math.round((used / plan.monthlyRequests) * 100);
+  const percentage = Math.round(
+    (used / plan.monthlyRequests) * 100
+  );
 
   return {
     subscription: {
       plan: plan.key,
       name: plan.name,
-      status: user.subscription?.status || "active",
-      startedAt: user.subscription?.startedAt || user.createdAt,
-      renewalDate: user.subscription?.renewalDate || null,
-      billingInterval: currentRecord?.billingInterval || "monthly",
-      cancelAtPeriodEnd: currentRecord?.cancelAtPeriodEnd || false,
-      pendingPlan: currentRecord?.pendingPlan || null,
+      status: currentRecord.status,
+      startedAt:
+        currentRecord.currentPeriodStart || user.createdAt,
+      renewalDate: currentRecord.currentPeriodEnd || null,
+      billingInterval:
+        currentRecord.billingInterval || "monthly",
+      cancelAtPeriodEnd:
+        currentRecord.cancelAtPeriodEnd,
+      pendingPlan: currentRecord.pendingPlan || null,
     },
 
     limits: {
@@ -192,12 +187,16 @@ const getSubscription = async (userId) => {
     applications: {
       current: applicationCount,
       limit: plan.maxApplications,
-      remaining: Math.max(0, plan.maxApplications - applicationCount),
+      remaining: Math.max(
+        0,
+        plan.maxApplications - applicationCount
+      ),
     },
 
     availablePlans: Object.values(PLANS),
   };
 };
+
 
 // Upgrade requests must go through verified payment checkout.
 // This endpoint deliberately does not activate a paid plan.
@@ -276,15 +275,20 @@ const requestPlanChange = async (userId, targetPlanKey) => {
   };
 };
 
+
 const cancelSubscription = async (userId) => {
-  const { user, subscription } = await ensureCurrentSubscription(userId);
+  const { user, subscription } =
+    await ensureCurrentSubscription(userId);
 
   if (subscription.plan === "free") {
     throw createError("Your account is already on the Free plan.");
   }
 
   if (subscription.status === "past_due") {
-    throw createError("Resolve your overdue payment before cancelling.", 409);
+    throw createError(
+      "Resolve your overdue payment before cancelling.",
+      409
+    );
   }
 
   if (subscription.cancelAtPeriodEnd) {
@@ -297,11 +301,12 @@ const cancelSubscription = async (userId) => {
     addOneMonth(
       subscription.currentPeriodStart ||
         user.subscription?.startedAt ||
-        user.createdAt,
+        user.createdAt
     );
 
   subscription.cancelAtPeriodEnd = true;
   subscription.cancelledAt = new Date();
+  subscription.status = "cancelled";
   subscription.currentPeriodEnd = effectiveAt;
   subscription.pendingPlan = null;
 
@@ -317,15 +322,23 @@ const cancelSubscription = async (userId) => {
   return {
     message: "Subscription cancellation has been scheduled.",
     plan: subscription.plan,
+    status: subscription.status,
     accessUntil: effectiveAt,
   };
 };
 
-const reactivateSubscription = async (userId) => {
-  const { user, subscription } = await ensureCurrentSubscription(userId);
 
-  if (!subscription.cancelAtPeriodEnd || subscription.status !== "cancelled") {
-    throw createError("There is no scheduled cancellation to reactivate.", 409);
+
+const reactivateSubscription = async (userId) => {
+  const { user, subscription } =
+    await ensureCurrentSubscription(userId);
+
+  // Cancellation flag is the source of truth.
+  if (!subscription.cancelAtPeriodEnd) {
+    throw createError(
+      "There is no scheduled cancellation to reactivate.",
+      409
+    );
   }
 
   if (
@@ -334,7 +347,7 @@ const reactivateSubscription = async (userId) => {
   ) {
     throw createError(
       "The subscription period has already ended. Please choose a plan again.",
-      409,
+      409
     );
   }
 
@@ -344,19 +357,22 @@ const reactivateSubscription = async (userId) => {
 
   await subscription.save();
 
-  await User.findByIdAndUpdate(userId, {
-    $set: {
-      "subscription.status": "active",
-      "subscription.renewalDate": subscription.currentPeriodEnd,
-    },
-  });
+  user.subscription.status = "active";
+  user.subscription.renewalDate =
+    subscription.currentPeriodEnd;
+
+  await user.save();
 
   return {
-    message: "Your subscription cancellation has been reversed.",
+    message:
+      "Your subscription cancellation has been reversed.",
     plan: subscription.plan,
+    status: "active",
+    cancelAtPeriodEnd: false,
     renewalDate: subscription.currentPeriodEnd,
   };
 };
+
 
 const assertDevToolsEnabled = () => {
   if (

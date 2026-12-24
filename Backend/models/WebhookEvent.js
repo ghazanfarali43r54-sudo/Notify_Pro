@@ -27,13 +27,7 @@ const webhookEventSchema = new mongoose.Schema(
 
     status: {
       type: String,
-      enum: [
-        "received",
-        "processing",
-        "processed",
-        "failed",
-        "ignored",
-      ],
+      enum: ["received", "processing", "processed", "failed", "ignored"],
       default: "received",
     },
 
@@ -57,15 +51,16 @@ const webhookEventSchema = new mongoose.Schema(
       type: String,
       default: null,
     },
+    rawPayload: {
+      type: mongoose.Schema.Types.Mixed,
+      default: null,
+    },
   },
-  { timestamps: true }
+  { timestamps: true },
 );
 
 // The same provider event must never be processed twice.
-webhookEventSchema.index(
-  { provider: 1, eventId: 1 },
-  { unique: true }
-);
+webhookEventSchema.index({ provider: 1, eventId: 1 }, { unique: true });
 
 webhookEventSchema.index({ status: 1, createdAt: 1 });
 

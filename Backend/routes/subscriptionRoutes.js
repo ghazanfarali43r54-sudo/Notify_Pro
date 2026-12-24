@@ -1,4 +1,3 @@
-
 const express = require("express");
 const router = express.Router();
 
@@ -11,11 +10,13 @@ const {
   reactivateMySubscription,
   devActivateMyPlan,
   devFastForwardMySubscription,
-    activateTestPlan,
+  activateTestPlan,
+  createRecurringCheckout,
 } = require("../controllers/subscriptionController");
 
 router.use(protect);
 router.post("/dev/activate-test-plan", activateTestPlan);
+router.post("/checkout/recurring", createRecurringCheckout);
 
 router.get("/", getMySubscription);
 

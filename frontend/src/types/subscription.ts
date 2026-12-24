@@ -1,6 +1,12 @@
+
 export type PlanKey = "free" | "starter" | "pro";
 
-export type SubscriptionStatus = "active" | "cancelled" | "past_due";
+export type SubscriptionStatus =
+  | "active"
+  | "cancelled"
+  | "past_due"
+  | "expired"
+  | "pending";
 
 export interface SubscriptionPlan {
   key: PlanKey;
@@ -50,4 +56,18 @@ export interface SubscriptionData {
 export interface SubscriptionResponse {
   success: boolean;
   data: SubscriptionData;
+}
+
+export interface CheckoutResponse {
+  success?: boolean;
+  data?: {
+    paymentId?: string;
+    reference?: string;
+    plan?: PlanKey;
+    amountMinor?: number;
+    currency?: string;
+    checkoutUrl?: string;
+    status?: string;
+  };
+  checkoutUrl?: string;
 }

@@ -6,6 +6,9 @@ const subscriptionService = require(
 const {
   processDueSubscriptions,
 } = require("../services/subscriptionSchedulerService");
+const safepayCheckoutService = require(
+  "../services/safepayCheckoutService"
+);
 
 const activateTestPlan = asyncHandler(async (req, res) => {
   const result = await subscriptionService.activateTestPlan(
@@ -95,6 +98,20 @@ const devFastForwardMySubscription = asyncHandler(
   }
 );
 
+const createRecurringCheckout = asyncHandler(
+  async (req, res) => {
+    const result =
+      await safepayCheckoutService.createRecurringCheckout(
+        req.user._id,
+        req.body.planKey
+      );
+
+    res.status(201).json({
+      success: true,
+      data: result,
+    });
+  }
+);
 module.exports = {
   getMySubscription,
   requestPlanChange,
@@ -103,4 +120,5 @@ module.exports = {
   devActivateMyPlan,
   devFastForwardMySubscription,
   activateTestPlan,
+  createRecurringCheckout,
 };

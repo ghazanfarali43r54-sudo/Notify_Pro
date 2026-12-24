@@ -18,7 +18,11 @@ import {
   Sparkles,
 } from "lucide-react";
 
-import { getSubscription } from "@/services/subscriptionService";
+import {
+  getSubscription,
+  createRecurringCheckout,
+} from "@/services/subscriptionService";
+
 import type {
   PlanKey,
   SubscriptionData,
@@ -26,6 +30,12 @@ import type {
 } from "@/types/subscription";
 
 const numberFormat = new Intl.NumberFormat("en-US");
+
+const planRank: Record<PlanKey, number> = {
+  free: 0,
+  starter: 1,
+  pro: 2,
+};
 
 function formatNumber(value: number) {
   return numberFormat.format(value || 0);
@@ -71,8 +81,7 @@ const planFeatures = [
   },
   {
     label: "Applications",
-    value: (plan: SubscriptionPlan) =>
-      `${plan.maxApplications} applications`,
+    value: (plan: SubscriptionPlan) => `${plan.maxApplications} applications`,
   },
   {
     label: "Analytics",
@@ -81,20 +90,22 @@ const planFeatures = [
   },
   {
     label: "Quota warning",
-    value: (plan: SubscriptionPlan) =>
-      `${plan.warningThreshold}% usage`,
+    value: (plan: SubscriptionPlan) => `${plan.warningThreshold}% usage`,
   },
 ];
 
 export default function SubscriptionClient() {
-  const [subscription, setSubscription] =
-    useState<SubscriptionData | null>(null);
+  const [subscription, setSubscription] = useState<SubscriptionData | null>(
+    null,
+  );
 
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
+  const [checkoutPlan, setCheckoutPlan] = useState<PlanKey | null>(null);
+  const [checkoutError, setCheckoutError] = useState("");
 
-  // Manual refresh and retry handler.
+  // Load subscription and support manual refresh.
   const loadSubscription = useCallback(async (refresh = false) => {
     if (refresh) {
       setRefreshing(true);
@@ -112,7 +123,7 @@ export default function SubscriptionClient() {
       setError(
         err instanceof Error
           ? err.message
-          : "Unable to load subscription information."
+          : "Unable to load subscription information.",
       );
     } finally {
       setLoading(false);
@@ -120,9 +131,33 @@ export default function SubscriptionClient() {
     }
   }, []);
 
-  // Initial API request.
-  // State updates happen in asynchronous promise callbacks,
-  // not synchronously inside the effect body.
+  // Start paid plan checkout.
+  const handlePlanUpgrade = async (planKey: PlanKey) => {
+    if (checkoutPlan) return;
+
+    try {
+      setCheckoutError("");
+      setCheckoutPlan(planKey);
+
+      const checkoutUrl = await createRecurringCheckout(planKey);
+
+      if (!checkoutUrl) {
+        throw new Error("Checkout URL was not returned by the server.");
+      }
+
+      window.location.assign(checkoutUrl);
+    } catch (err) {
+      setCheckoutError(
+        err instanceof Error
+          ? err.message
+          : "Unable to initialize checkout.",
+      );
+
+      setCheckoutPlan(null);
+    }
+  };
+
+  // Initial subscription request.
   useEffect(() => {
     let cancelled = false;
 
@@ -139,7 +174,7 @@ export default function SubscriptionClient() {
         setError(
           err instanceof Error
             ? err.message
-            : "Unable to load subscription information."
+            : "Unable to load subscription information.",
         );
       })
       .finally(() => {
@@ -168,10 +203,7 @@ export default function SubscriptionClient() {
 
         <div className="sub-overview-grid">
           {[1, 2, 3].map((item) => (
-            <div
-              className="sub-skeleton sub-skeleton-card"
-              key={item}
-            />
+            <div className="sub-skeleton sub-skeleton-card" key={item} />
           ))}
         </div>
 
@@ -197,9 +229,7 @@ export default function SubscriptionClient() {
 
           <div>
             <strong>Unable to load subscription</strong>
-            <p>
-              {error || "Subscription information is unavailable."}
-            </p>
+            <p>{error || "Subscription information is unavailable."}</p>
           </div>
 
           <button
@@ -223,11 +253,7 @@ export default function SubscriptionClient() {
     availablePlans,
   } = subscription;
 
-  const percentage = Math.min(
-    100,
-    Math.max(0, usage.percentage || 0)
-  );
-
+  const percentage = Math.min(100, Math.max(0, usage.percentage || 0));
   const usageColor = getUsageColor(percentage);
   const currentPlan = current.plan;
 
@@ -238,9 +264,7 @@ export default function SubscriptionClient() {
         <div>
           <span className="sub-eyebrow">ACCOUNT MANAGEMENT</span>
           <h1>Subscription &amp; Plans</h1>
-          <p>
-            Monitor your account limits, API usage and available plans.
-          </p>
+          <p>Monitor your account limits, API usage and available plans.</p>
         </div>
 
         <button
@@ -249,10 +273,7 @@ export default function SubscriptionClient() {
           onClick={() => void loadSubscription(true)}
           disabled={refreshing}
         >
-          <RefreshCw
-            size={16}
-            className={refreshing ? "sub-spin" : ""}
-          />
+          <RefreshCw size={16} className={refreshing ? "sub-spin" : ""} />
           {refreshing ? "Refreshing..." : "Refresh"}
         </button>
       </div>
@@ -272,9 +293,7 @@ export default function SubscriptionClient() {
             <div className="sub-current-title-row">
               <h2>{current.name} Plan</h2>
 
-              <span
-                className={`sub-status sub-status-${current.status}`}
-              >
+              <span className={`sub-status sub-status-${current.status}`}>
                 <span />
                 {current.status.replace("_", " ")}
               </span>
@@ -304,9 +323,7 @@ export default function SubscriptionClient() {
       <div className="sub-section-heading">
         <div>
           <h2>Usage overview</h2>
-          <p>
-            Your account-level limits for the current billing period.
-          </p>
+          <p>Your account-level limits for the current billing period.</p>
         </div>
 
         <span className="sub-period">
@@ -317,7 +334,6 @@ export default function SubscriptionClient() {
 
       {/* Usage overview cards */}
       <section className="sub-overview-grid">
-        {/* Monthly API requests */}
         <article className="sub-card sub-usage-card">
           <div className="sub-card-heading">
             <div className="sub-card-icon purple">
@@ -351,7 +367,6 @@ export default function SubscriptionClient() {
           )}
         </article>
 
-        {/* Requests per minute */}
         <article className="sub-card">
           <div className="sub-card-heading">
             <div className="sub-card-icon blue">
@@ -375,7 +390,6 @@ export default function SubscriptionClient() {
           </div>
         </article>
 
-        {/* Applications */}
         <article className="sub-card">
           <div className="sub-card-heading">
             <div className="sub-card-icon green">
@@ -397,7 +411,7 @@ export default function SubscriptionClient() {
                   applications.limit > 0
                     ? Math.min(
                         100,
-                        (applications.current / applications.limit) * 100
+                        (applications.current / applications.limit) * 100,
                       )
                     : 0
                 }%`,
@@ -424,8 +438,8 @@ export default function SubscriptionClient() {
         <div>
           <strong>Monthly quota reset</strong>
           <p>
-            Your account usage counter resets automatically at the
-            beginning of the next UTC month.
+            Your account usage counter resets automatically at the beginning
+            of the next UTC month.
           </p>
         </div>
 
@@ -439,17 +453,33 @@ export default function SubscriptionClient() {
       <div className="sub-section-heading sub-plans-heading">
         <div>
           <h2>Available plans</h2>
-          <p>
-            Compare plan limits and choose the level that fits your needs.
-          </p>
+          <p>Compare plan limits and choose the level that fits your needs.</p>
         </div>
       </div>
+
+      {/* Checkout error */}
+      {checkoutError && (
+        <div className="sub-error">
+          <AlertCircle size={20} />
+          <div>
+            <strong>Checkout could not be started</strong>
+            <p>{checkoutError}</p>
+          </div>
+        </div>
+      )}
 
       {/* Plan comparison cards */}
       <section className="sub-plans-grid">
         {availablePlans.map((plan) => {
           const isCurrent = plan.key === currentPlan;
           const isPro = plan.key === "pro";
+
+          const isUpgrade =
+            planRank[plan.key] > planRank[currentPlan] &&
+            plan.key !== "free";
+
+          const isCheckingOut = checkoutPlan === plan.key;
+          const checkoutInProgress = checkoutPlan !== null;
 
           return (
             <article
@@ -486,9 +516,7 @@ export default function SubscriptionClient() {
               </p>
 
               <div className="sub-plan-capacity">
-                <strong>
-                  {formatNumber(plan.monthlyRequests)}
-                </strong>
+                <strong>{formatNumber(plan.monthlyRequests)}</strong>
                 <span>requests / month</span>
               </div>
 
@@ -507,11 +535,14 @@ export default function SubscriptionClient() {
                 className={`sub-plan-action ${
                   isCurrent ? "sub-plan-action-current" : ""
                 }`}
-                disabled
+                disabled={!isUpgrade || checkoutInProgress}
+                onClick={() => void handlePlanUpgrade(plan.key)}
                 title={
                   isCurrent
                     ? "This is your current plan"
-                    : "Plan upgrades will be available when billing is implemented"
+                    : isUpgrade
+                      ? `Upgrade to ${plan.name}`
+                      : "This plan is not an upgrade"
                 }
               >
                 {isCurrent ? (
@@ -519,19 +550,20 @@ export default function SubscriptionClient() {
                     <Check size={16} />
                     Current plan
                   </>
+                ) : isCheckingOut ? (
+                  <>
+                    <RefreshCw size={16} className="sub-spin" />
+                    Redirecting...
+                  </>
+                ) : isUpgrade ? (
+                  <>
+                    <ArrowUpRight size={16} />
+                    Upgrade to {plan.name}
+                  </>
                 ) : (
                   <>
-                    {plan.key === "free" ? (
-                      <>
-                        <ArrowDown size={16} />
-                        Free plan
-                      </>
-                    ) : (
-                      <>
-                        <ArrowUpRight size={16} />
-                        Upgrade coming soon
-                      </>
-                    )}
+                    <ArrowDown size={16} />
+                    {plan.key === "free" ? "Free plan" : "Not available"}
                   </>
                 )}
               </button>
@@ -545,11 +577,11 @@ export default function SubscriptionClient() {
         <CreditCard size={18} />
 
         <div>
-          <strong>Billing integration is not enabled yet</strong>
+          <strong>Secure payment processing</strong>
           <p>
-            Plan upgrades and payments will become available after the
-            billing system is implemented. Your current subscription
-            will not change from this page.
+            You will be redirected to Safepay to complete your subscription
+            payment. Your paid plan will activate only after the payment is
+            verified by our server.
           </p>
         </div>
       </div>
