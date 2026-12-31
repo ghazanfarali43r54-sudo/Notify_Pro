@@ -46,12 +46,12 @@ const validateRegister = (req, res, next) => {
       name: name.trim(),
       email: normalizedEmail,
       password,
-      companyName: companyName?.trim() || "",
+      companyName: companyName?.trim() || "",// validator mein rakha (data)
     };
 
-    next();
+    next(); // sab theek hai, agla function (registerUser) chalao
   } catch (error) {
-    next(error);
+    next(error);// masla hai, controller skip karo, error handler par jao
   }
 };
 

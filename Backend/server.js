@@ -1,35 +1,47 @@
+
 require("dotenv").config();
+
 const express = require("express");
+const cors = require("cors");
+const helmet = require("helmet");
+
 const connectDB = require("./config/db");
+const corsOptions = require("./config/corsOptions");
+
 const authRoutes = require("./routes/authRoutes");
 const appRoutes = require("./routes/appRoutes");
 const privateApiRoutes = require("./routes/privateApiRoutes");
 const subscriberRoutes = require("./routes/subscriberRoutes");
 const deviceRoutes = require("./routes/deviceRoutes");
-const errorMiddleware = require("./middleware/errorMiddleware");
 const campaignRoutes = require("./routes/campaignRoutes");
 const dashboardRoutes = require("./routes/dashboardRoutes");
+const subscriptionRoutes = require("./routes/subscriptionRoutes");
+const safepayWebhookRoutes = require("./routes/safepayWebhookRoutes");
+const settingsRoutes = require("./routes/settingsRoutes");
+const errorMiddleware = require("./middleware/errorMiddleware");
+
 const {
   startCampaignScheduler,
 } = require("./services/campaignSchedulerService");
+
 const {
   startSubscriptionScheduler,
 } = require("./services/subscriptionSchedulerService");
-const cors = require("cors");
-const corsOptions = require("./config/corsOptions");
-const helmet = require("helmet");
-const subscriptionRoutes = require("./routes/subscriptionRoutes");
-const webhookRoutes = require("./routes/webhookRoutes");
-const safepayWebhookRoutes = require("./routes/safepayWebhookRoutes");
 
 const app = express();
 
-// Middleware
+// Security and CORS middleware
 app.use(helmet());
 app.use(cors(corsOptions));
+
+// Safepay webhook must receive the original raw request body.
+// Keep this route BEFORE express.json().
 app.use("/api/webhooks/safepay", safepayWebhookRoutes);
+
+// Normal JSON middleware
 app.use(express.json({ limit: "100kb" }));
-app.use("/api/webhooks", webhookRoutes);
+
+// API routes
 app.use("/api/auth", authRoutes);
 app.use("/api/apps", appRoutes);
 app.use("/api/private", privateApiRoutes);
@@ -38,23 +50,15 @@ app.use("/api/devices", deviceRoutes);
 app.use("/api/campaigns", campaignRoutes);
 app.use("/api/dashboard", dashboardRoutes);
 app.use("/api/subscription", subscriptionRoutes);
-
-
-// Global middleware for error handling
+app.use("/api/settings", settingsRoutes);
+// Global error handling
 app.use(errorMiddleware);
 
-// Health Check Route
-app.get("/api/health", (req, res) => {
-  res.status(200).json({
-    success: true,
-    message: "Notify Pro API is running",
-  });
-});
-
-// Start Server
+// Start server
 const startServer = async () => {
   try {
     await connectDB();
+
     startCampaignScheduler();
     startSubscriptionScheduler();
 

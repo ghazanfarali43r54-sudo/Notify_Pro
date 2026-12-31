@@ -50,6 +50,8 @@ const registerUser = async (data) => {
 
 // Login user
 const loginUser = async (data) => {
+ 
+  const payload = data;
   const user = await User.findOne({
     email: data.email,
   }).select("+password");
@@ -63,7 +65,7 @@ const loginUser = async (data) => {
   }
 
   const isMatch = await user.comparePassword(data.password);
-
+ 
   if (!isMatch) {
     throw new AppError("Invalid email or password", 401);
   }

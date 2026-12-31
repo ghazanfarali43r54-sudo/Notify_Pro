@@ -1,6 +1,5 @@
 
 const crypto = require("crypto");
-
 const WebhookEvent = require("../models/WebhookEvent");
 
 const createError = (message, statusCode = 400) => {
@@ -10,48 +9,50 @@ const createError = (message, statusCode = 400) => {
 };
 
 const verifySignature = (data, signature, secret) => {
-  if (!data || typeof data !== "object" || !signature || !secret) {
-    return false;
-  }
-
-  // Safepay legacy Payments 2.0 webhook signature:
-  // HMAC-SHA512(JSON.stringify(event.data), webhookSecret)
-  const payload = JSON.stringify(data);
-
-  const expected = crypto
-    .createHmac("sha512", secret)
-    .update(payload, "utf8")
-    .digest();
-
-  let received;
-
-  try {
-    received = Buffer.from(signature, "hex");
-  } catch {
-    return false;
-  }
-
   if (
-    received.length !== expected.length ||
-    !/^[a-fA-F0-9]{128}$/.test(signature)
+    !data ||
+    typeof data !== "object" ||
+    !signature ||
+    typeof signature !== "string" ||
+    !secret
   ) {
     return false;
   }
 
-  return crypto.timingSafeEqual(expected, received);
+  // Match Safepay SDK implementation:
+  // HMAC-SHA512(JSON.stringify(request.body.data), webhookSecret)
+  if (!/^[a-fA-F0-9]{128}$/.test(signature)) {
+    return false;
+  }
+
+  const expected = crypto
+    .createHmac("sha512", secret)
+    .update(JSON.stringify(data), "utf8")
+    .digest();
+
+  const received = Buffer.from(signature, "hex");
+
+  return (
+    received.length === expected.length &&
+    crypto.timingSafeEqual(expected, received)
+  );
 };
 
 const receiveWebhook = async (event, signature) => {
   const secret = process.env.SAFEPAY_WEBHOOK_SECRET?.trim();
 
   if (!secret || secret === "YOUR_SANDBOX_WEBHOOK_SECRET") {
-    throw createError(
-      "Safepay webhook secret is not configured.",
-      503
-    );
+    throw createError("Safepay webhook secret is not configured.", 503);
   }
 
-  if (!event || !event.type || !event.token || !event.data) {
+  if (
+    !event ||
+    typeof event !== "object" ||
+    !event.type ||
+    !event.token ||
+    !event.data ||
+    typeof event.data !== "object"
+  ) {
     throw createError("Invalid Safepay webhook payload.");
   }
 
@@ -74,9 +75,10 @@ const receiveWebhook = async (event, signature) => {
       status: "received",
       signatureVerified: true,
       processingAttempts: 0,
+      rawPayload: event,
     });
 
-    console.log("Safepay webhook received:", event.type);
+    console.log("Safepay webhook stored:", event.type);
 
     return {
       received: true,

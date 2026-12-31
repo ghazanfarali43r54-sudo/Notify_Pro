@@ -5,23 +5,15 @@ const Payment = require("../models/Payment");
 const subscriptionService = require("./subscriptionService");
 const { PLANS } = require("../config/subscriptionPlans");
 
-let cachedAuthToken = null;
-let tokenExpiresAt = 0;
-
 const createError = (message, statusCode = 400) => {
   const error = new Error(message);
   error.statusCode = statusCode;
   return error;
 };
 
-
+// Always request a fresh token.
+// Safepay token expiry is not assumed or hardcoded.
 const getAuthToken = async () => {
-  const now = Date.now();
-
-  if (cachedAuthToken && now < tokenExpiresAt - 300000) {
-    return cachedAuthToken;
-  }
-
   const host = process.env.SAFEPAY_HOST?.trim();
   const secret = process.env.SAFEPAY_SECRET_KEY?.trim();
 
@@ -62,9 +54,8 @@ const getAuthToken = async () => {
   try {
     result = JSON.parse(responseText);
   } catch {
-    console.error("Safepay returned non-JSON response:", {
+    console.error("Safepay returned invalid JSON:", {
       httpStatus: response.status,
-      responsePreview: responseText.slice(0, 300),
     });
 
     throw createError(
@@ -86,12 +77,10 @@ const getAuthToken = async () => {
     );
   }
 
-  if (typeof result.data !== "string" || !result.data) {
-    console.error("Safepay token missing:", {
-      httpStatus: response.status,
-      message: result.status?.message,
-      errors: result.status?.errors,
-    });
+  const token = result.data;
+
+  if (typeof token !== "string" || !token.trim()) {
+    console.error("Safepay authentication token missing.");
 
     throw createError(
       "Safepay authentication response did not contain a token.",
@@ -99,28 +88,31 @@ const getAuthToken = async () => {
     );
   }
 
-  cachedAuthToken = result.data;
-  tokenExpiresAt = now + 55 * 60 * 1000;
+  console.log("Safepay fresh authentication token received.");
 
-  console.log("Safepay authentication successful.");
-
-  return cachedAuthToken;
+  return token;
 };
-
 
 const getSafepayPlanId = (planKey) => {
   const variableName =
     `SAFEPAY_PLAN_${planKey.toUpperCase()}_USD`;
 
-  return process.env[variableName];
+  return process.env[variableName]?.trim();
 };
 
 const createRecurringCheckout = async (userId, planKey) => {
   if (!["starter", "pro"].includes(planKey)) {
-    throw createError("Only Starter and Pro can be purchased.");
+    throw createError(
+      "Only Starter and Pro can be purchased."
+    );
   }
 
   const plan = PLANS[planKey];
+
+  if (!plan) {
+    throw createError("Selected subscription plan does not exist.");
+  }
+
   const planId = getSafepayPlanId(planKey);
 
   if (!planId) {
@@ -130,7 +122,7 @@ const createRecurringCheckout = async (userId, planKey) => {
     );
   }
 
-  const { user, subscription } =
+  const { subscription } =
     await subscriptionService.ensureCurrentSubscription(userId);
 
   if (
@@ -151,10 +143,17 @@ const createRecurringCheckout = async (userId, planKey) => {
   }
 
   if (subscription.plan === planKey) {
-    throw createError("You are already on this plan.", 409);
+    throw createError(
+      "You are already on this plan.",
+      409
+    );
   }
 
-  const rank = { free: 0, starter: 1, pro: 2 };
+  const rank = {
+    free: 0,
+    starter: 1,
+    pro: 2,
+  };
 
   if (rank[planKey] <= rank[subscription.plan]) {
     throw createError(
@@ -163,9 +162,14 @@ const createRecurringCheckout = async (userId, planKey) => {
     );
   }
 
-  const checkoutHost = process.env.SAFEPAY_CHECKOUT_HOST;
-  const frontendUrl = process.env.FRONTEND_URL;
-  const environment = process.env.SAFEPAY_ENV || "sandbox";
+  const checkoutHost =
+    process.env.SAFEPAY_CHECKOUT_HOST?.trim();
+
+  const frontendUrl =
+    process.env.FRONTEND_URL?.trim();
+
+  const environment =
+    process.env.SAFEPAY_ENV || "sandbox";
 
   if (!checkoutHost || !frontendUrl) {
     throw createError(
@@ -176,7 +180,7 @@ const createRecurringCheckout = async (userId, planKey) => {
 
   const reference = `np_${crypto.randomUUID()}`;
 
-  // Save the pending payment before sending the customer to Safepay.
+  // Create pending payment before checkout initialization.
   const payment = await Payment.create({
     userId,
     subscription: subscription._id,
@@ -207,14 +211,22 @@ const createRecurringCheckout = async (userId, planKey) => {
     checkoutUrl.searchParams.set("auth_token", authToken);
     checkoutUrl.searchParams.set("env", environment);
     checkoutUrl.searchParams.set("reference", reference);
+
     checkoutUrl.searchParams.set(
       "redirect_url",
       `${frontendUrl}/billing/success`
     );
+
     checkoutUrl.searchParams.set(
       "cancel_url",
       `${frontendUrl}/billing/cancel`
     );
+
+    console.log("Safepay checkout initialized:", {
+      plan: planKey,
+      environment,
+      reference,
+    });
 
     return {
       paymentId: payment._id,
@@ -229,7 +241,8 @@ const createRecurringCheckout = async (userId, planKey) => {
     await Payment.findByIdAndUpdate(payment._id, {
       $set: {
         status: "failed",
-        failureMessage: "Safepay checkout initialization failed.",
+        failureMessage:
+          "Safepay checkout initialization failed.",
       },
     });
 

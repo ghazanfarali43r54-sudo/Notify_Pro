@@ -29,7 +29,36 @@ const userSchema = new mongoose.Schema(
       trim: true,
       default: "",
     },
+    preferences: {
+      notifications: {
+        emailNotifications: {
+          type: Boolean,
+          default: true,
+        },
 
+        campaignUpdates: {
+          type: Boolean,
+          default: true,
+        },
+
+        productUpdates: {
+          type: Boolean,
+          default: false,
+        },
+      },
+
+      timezone: {
+        type: String,
+        default: "Asia/Karachi",
+        trim: true,
+      },
+
+      dateFormat: {
+        type: String,
+        enum: ["DD/MM/YYYY", "MM/DD/YYYY", "YYYY-MM-DD"],
+        default: "DD/MM/YYYY",
+      },
+    },
     emailVerified: {
       type: Boolean,
       default: false,
@@ -50,13 +79,7 @@ const userSchema = new mongoose.Schema(
 
       status: {
         type: String,
-        enum: [
-          "pending",
-          "active",
-          "past_due",
-          "cancelled",
-          "expired",
-        ],
+        enum: ["pending", "active", "past_due", "cancelled", "expired"],
         default: "active",
       },
 
@@ -73,7 +96,7 @@ const userSchema = new mongoose.Schema(
   },
   {
     timestamps: true,
-  }
+  },
 );
 
 // Hash password before saving

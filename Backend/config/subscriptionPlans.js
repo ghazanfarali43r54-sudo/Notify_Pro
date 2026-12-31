@@ -5,7 +5,7 @@ const PLANS = {
     name: "Free",
     monthlyRequests: 10000,
     requestsPerMinute: 60,
-    maxApplications: 1,
+    maxApplications: 2,
     warningThreshold: 80,
     analytics: "basic",
     price: {

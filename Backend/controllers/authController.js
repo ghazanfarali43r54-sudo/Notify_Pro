@@ -3,7 +3,7 @@ const authService = require("../services/authService");
 
 // Register user
 const registerUser = asyncHandler(async (req, res) => {
-  const result = await authService.registerUser(req.validatedBody);
+  const result = await authService.registerUser(req.validatedBody);// controller mein uthaya {data}
 
   res.status(201).json({
     success: true,
@@ -15,8 +15,9 @@ const registerUser = asyncHandler(async (req, res) => {
 
 // Login user
 const loginUser = asyncHandler(async (req, res) => {
+  
   const result = await authService.loginUser(req.validatedBody);
-
+ 
   res.status(200).json({
     success: true,
     message: "Login successful",

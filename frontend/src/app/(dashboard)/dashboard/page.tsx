@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 
 import { getDashboardOverview } from "@/services/dashboardService";
+import { ApiError } from "@/lib/api";
 import type {
   DashboardOverview,
   RecentCampaign,
@@ -53,25 +54,43 @@ export default function DashboardPage() {
     let ignore = false;
 
     async function loadDashboard() {
+      const maxAttempts = 4;
+
       try {
-        const response = await getDashboardOverview();
+        for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
+          try {
+            const response = await getDashboardOverview();
 
-        if (ignore) return;
+            if (ignore) return;
 
-        setDashboard(response.data);
-        setError("");
-      } catch (err) {
-        if (ignore) return;
+            setDashboard(response.data);
+            setError("");
+            return;
+          } catch (err) {
+            if (ignore) return;
 
-        setError(
-          err instanceof Error
-            ? err.message
-            : "Unable to load dashboard data."
-        );
-      } finally {
-        if (!ignore) {
-          setLoading(false);
+            const isTemporaryFailure =
+              !(err instanceof ApiError) ||
+              err.status >= 500 ||
+              [408, 429].includes(err.status);
+
+            if (!isTemporaryFailure || attempt === maxAttempts - 1) {
+              setError(
+                err instanceof Error
+                  ? err.message
+                  : "Unable to load dashboard data."
+              );
+              return;
+            }
+
+            // The backend may still be starting when the frontend first loads.
+            await new Promise((resolve) =>
+              window.setTimeout(resolve, 750 * 2 ** attempt)
+            );
+          }
         }
+      } finally {
+        if (!ignore) setLoading(false);
       }
     }
 

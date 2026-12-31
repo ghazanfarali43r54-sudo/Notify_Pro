@@ -1,6 +1,7 @@
 const asyncHandler = require("../utils/asyncHandler");
 const appService = require("../services/appService");
 
+ 
 // Create application
 const createApp = asyncHandler(async (req, res) => {
   const { app, apiKey } = await appService.createApp(
