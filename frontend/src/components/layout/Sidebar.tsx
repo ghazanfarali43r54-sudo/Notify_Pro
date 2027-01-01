@@ -1,3 +1,4 @@
+
 "use client";
 
 import Link from "next/link";
@@ -14,6 +15,7 @@ import {
   ChevronLeft,
   CreditCard,
 } from "lucide-react";
+import { useAuthUser } from "@/hooks/useAuthUser";
 
 const mainNavigation = [
   { name: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
@@ -26,6 +28,7 @@ const mainNavigation = [
 
 export default function Sidebar() {
   const pathname = usePathname();
+  const { companyName } = useAuthUser();
 
   return (
     <aside className="sidebar">
@@ -35,7 +38,7 @@ export default function Sidebar() {
         </div>
 
         <div>
-          <h1>Notify Pro</h1>
+          <h1>{companyName}</h1>
           <p>Notification Platform</p>
         </div>
       </div>
@@ -72,7 +75,7 @@ export default function Sidebar() {
           <Link
             href="/settings"
             className={`sidebar-link ${
-              pathname === "/settings" ? "active" : ""
+              pathname.startsWith("/settings") ? "active" : ""
             }`}
           >
             <Settings size={19} />
@@ -82,7 +85,7 @@ export default function Sidebar() {
           <Link
             href="/help"
             className={`sidebar-link ${
-              pathname === "/help" ? "active" : ""
+              pathname.startsWith("/help") ? "active" : ""
             }`}
           >
             <HelpCircle size={19} />
@@ -109,7 +112,7 @@ export default function Sidebar() {
         </div>
 
         <div className="sidebar-footer">
-          <span>Notify Pro © 2026</span>
+          <span>{companyName} © 2027</span>
           <ChevronLeft size={17} />
         </div>
       </div>

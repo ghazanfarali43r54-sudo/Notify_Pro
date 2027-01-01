@@ -22,14 +22,20 @@ export default function DashboardHeader() {
   const router = useRouter();
 
   useEffect(() => {
-    const storedUser = getStoredUser();
+  const syncUser = () => {
+    setUser(getStoredUser());
+  };
 
-    const timer = window.setTimeout(() => {
-      setUser(storedUser);
-    }, 0);
+  syncUser();
 
-    return () => window.clearTimeout(timer);
-  }, []);
+  window.addEventListener("auth-user-updated", syncUser);
+  window.addEventListener("storage", syncUser);
+
+  return () => {
+    window.removeEventListener("auth-user-updated", syncUser);
+    window.removeEventListener("storage", syncUser);
+  };
+}, []);
 
   const getInitials = (name?: string) => {
     if (!name) return "U";

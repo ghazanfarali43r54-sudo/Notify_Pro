@@ -13,6 +13,8 @@ const USER_KEY = "notifypro_user";
 export function saveSession(token: string, user: User) {
   localStorage.setItem(TOKEN_KEY, token);
   localStorage.setItem(USER_KEY, JSON.stringify(user));
+
+  window.dispatchEvent(new Event("auth-user-updated"));
 }
 
 // Get stored token
@@ -47,6 +49,8 @@ export function getStoredUser(): User | null {
 export function clearSession() {
   localStorage.removeItem(TOKEN_KEY);
   localStorage.removeItem(USER_KEY);
+
+  window.dispatchEvent(new Event("auth-user-updated"));
 }
 
 // Register customer
