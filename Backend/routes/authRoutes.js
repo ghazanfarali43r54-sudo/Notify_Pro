@@ -5,11 +5,13 @@ const router = express.Router();
 const {
   registerUser,
   loginUser,
+  googleLogin,
 } = require("../controllers/authController");
 
 const {
   validateRegister,
   validateLogin,
+  validateGoogleLogin,
 } = require("../validators/authValidator");
 
 const { protect } = require("../middleware/authMiddleware");
@@ -39,11 +41,26 @@ const loginLimiter = rateLimit({
   },
 });
 
+// Google login: maximum 10 attempts per 15 minutes per IP
+const googleLoginLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 10,
+  standardHeaders: "draft-8",
+  legacyHeaders: false,
+  message: {
+    success: false,
+    message: "Too many Google login attempts. Please try again later.",
+  },
+});
+
 // Registration
 router.post("/register", registerLimiter, validateRegister, registerUser);
 
 // Login
 router.post("/login", loginLimiter, validateLogin, loginUser);
+
+//Google login
+router.post("/google",googleLoginLimiter,validateGoogleLogin,googleLogin);
 
 // Get logged-in user
 router.get("/me", protect, (req, res) => {

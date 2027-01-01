@@ -19,3 +19,6 @@ Frontend/node_modules/
 Frontend/.next
 .new-app-encryption-key
 backups/
+Backend/oracleJdk-27.jdk/
+node_modules/
+.env

@@ -1,4 +1,3 @@
-
 const AppError = require("../utils/AppError");
 
 // Validate registration data
@@ -14,23 +13,14 @@ const validateRegister = (req, res, next) => {
       typeof password !== "string" ||
       !password
     ) {
-      throw new AppError(
-        "Name, email and password are required",
-        400
-      );
+      throw new AppError("Name, email and password are required", 400);
     }
 
     if (password.length < 8) {
-      throw new AppError(
-        "Password must be at least 8 characters",
-        400
-      );
+      throw new AppError("Password must be at least 8 characters", 400);
     }
 
-    if (
-      companyName !== undefined &&
-      typeof companyName !== "string"
-    ) {
+    if (companyName !== undefined && typeof companyName !== "string") {
       throw new AppError("Company name must be a string", 400);
     }
 
@@ -46,12 +36,12 @@ const validateRegister = (req, res, next) => {
       name: name.trim(),
       email: normalizedEmail,
       password,
-      companyName: companyName?.trim() || "",// validator mein rakha (data)
+      companyName: companyName?.trim() || "", // validator mein rakha (data)
     };
 
     next(); // sab theek hai, agla function (registerUser) chalao
   } catch (error) {
-    next(error);// masla hai, controller skip karo, error handler par jao
+    next(error); // masla hai, controller skip karo, error handler par jao
   }
 };
 
@@ -87,8 +77,31 @@ const validateLogin = (req, res, next) => {
     next(error);
   }
 };
+// Validate Google authentication credential
+const validateGoogleLogin = (req, res, next) => {
+  try {
+    const { credential } = req.body;
+
+    if (
+      typeof credential !== "string" ||
+      !credential.trim() ||
+      credential.length > 10000
+    ) {
+      throw new AppError("A valid Google credential is required", 400);
+    }
+
+    req.validatedBody = {
+      credential: credential.trim(),
+    };
+
+    next();
+  } catch (error) {
+    next(error);
+  }
+};
 
 module.exports = {
   validateRegister,
   validateLogin,
+  validateGoogleLogin,
 };

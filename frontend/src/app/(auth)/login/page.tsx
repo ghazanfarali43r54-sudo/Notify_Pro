@@ -5,7 +5,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Bell, Eye, EyeOff, Lock, Mail } from "lucide-react";
-
+import GoogleSignInButton from "@/components/shared/GoogleSignInButton";
 import { loginUser, saveSession } from "@/lib/auth";
 
 export default function LoginPage() {
@@ -31,9 +31,7 @@ export default function LoginPage() {
       saveSession(result.token, result.user);
       router.replace("/dashboard");
     } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Unable to login"
-      );
+      setError(err instanceof Error ? err.message : "Unable to login");
     } finally {
       setLoading(false);
     }
@@ -52,6 +50,13 @@ export default function LoginPage() {
         <div className="auth-heading">
           <h1>Welcome back</h1>
           <p>Sign in to manage your notification workspace.</p>
+        </div>
+        <div className="auth-social-login">
+          <GoogleSignInButton />
+
+          <div className="auth-divider">
+            <span>OR CONTINUE WITH EMAIL</span>
+          </div>
         </div>
 
         <form onSubmit={handleSubmit} className="auth-form">
@@ -96,11 +101,7 @@ export default function LoginPage() {
 
           {error && <p className="auth-error">{error}</p>}
 
-          <button
-            type="submit"
-            className="auth-submit"
-            disabled={loading}
-          >
+          <button type="submit" className="auth-submit" disabled={loading}>
             {loading ? "Signing in..." : "Sign in"}
           </button>
         </form>

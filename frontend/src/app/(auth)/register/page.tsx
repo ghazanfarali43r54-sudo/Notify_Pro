@@ -1,20 +1,12 @@
-
 "use client";
 
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import {
-  Bell,
-  Eye,
-  EyeOff,
-  Lock,
-  Mail,
-  User,
-  Building2,
-} from "lucide-react";
+import { Bell, Eye, EyeOff, Lock, Mail, User, Building2 } from "lucide-react";
 
 import { registerUser, saveSession } from "@/lib/auth";
+import GoogleSignInButton from "@/components/shared/GoogleSignInButton";
 
 export default function RegisterPage() {
   const router = useRouter();
@@ -43,9 +35,7 @@ export default function RegisterPage() {
       saveSession(result.token, result.user);
       router.replace("/dashboard");
     } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Unable to register"
-      );
+      setError(err instanceof Error ? err.message : "Unable to register");
     } finally {
       setLoading(false);
     }
@@ -64,6 +54,13 @@ export default function RegisterPage() {
         <div className="auth-heading">
           <h1>Create your account</h1>
           <p>Start managing your notifications with Notify Pro.</p>
+        </div>
+        <div className="auth-social-login">
+          <GoogleSignInButton />
+
+          <div className="auth-divider">
+            <span>OR CONTINUE WITH EMAIL</span>
+          </div>
         </div>
 
         <form onSubmit={handleSubmit} className="auth-form">
@@ -138,18 +135,13 @@ export default function RegisterPage() {
 
           {error && <p className="auth-error">{error}</p>}
 
-          <button
-            type="submit"
-            className="auth-submit"
-            disabled={loading}
-          >
+          <button type="submit" className="auth-submit" disabled={loading}>
             {loading ? "Creating account..." : "Create account"}
           </button>
         </form>
 
         <p className="auth-switch">
-          Already have an account?{" "}
-          <Link href="/login">Sign in</Link>
+          Already have an account? <Link href="/login">Sign in</Link>
         </p>
 
         <p className="auth-terms">

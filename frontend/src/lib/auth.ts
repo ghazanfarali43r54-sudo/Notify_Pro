@@ -85,8 +85,16 @@ export async function getCurrentUser(token: string) {
   });
 }
 
-// Logout
+
 // Logout
 export function logoutUser() {
   clearSession();
+}
+
+// Login with Google
+export async function loginWithGoogle(credential: string) {
+  return apiRequest<AuthResponse>("/api/auth/google", {
+    method: "POST",
+    body: JSON.stringify({ credential }),
+  });
 }
